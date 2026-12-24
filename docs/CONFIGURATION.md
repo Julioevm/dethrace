@@ -47,6 +47,11 @@ DefaultGame = c1
 ; Enabling this runs physics every frame, smoothing movement out
 PhysicsPerFrame = 1
 
+; Optional single-player steering and fixed 50 Hz physics
+ModernHandling = 0
+SteeringSensitivity = 1.0
+SelfCentringSpeed = 1.0
+
 [Games]
 c1 = /opt/carma/c1
 c1demo = /opt/carma/c1demo
@@ -65,6 +70,19 @@ VolumeMultiplier = 1
 [Network]
 AdapterName = ""
 ```
+
+## Modern handling
+
+Use `--modern-handling` or set `ModernHandling = 1` under `[General]` to try the new steering in single-player races. Steering responds faster to short presses, returns to centre faster on release and retains full lock at low speed. Joystick steering uses a linear response.
+
+Above 8 m/s, the steering limit decreases with speed to help the tyres maintain grip under acceleration.
+
+Both settings below are multipliers. Restart Dethrace after editing the file to apply your changes. The startup log shows the loaded values.
+
+- `SteeringSensitivity` controls how quickly the wheels respond to keyboard and joystick input, including countersteering. Try `1.25` for quicker turns or `0.75` for gentler inputs. Use a positive number.
+- `SelfCentringSpeed` controls how quickly the wheels straighten when you release steering. Try `0.5` for a slower return or `0` to disable automatic centring.
+
+The mode runs vehicle physics every 20 ms and takes precedence over `PhysicsPerFrame` in single-player. The game still polls inputs once per rendered frame, so very short taps can vary with frame timing.
 
 ## Order of precedence for game directory detection:
 1. Directory pointed to by DefaultGame

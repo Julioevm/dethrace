@@ -122,6 +122,7 @@ int IsCarInTheSea(void);
 void RememberSafePosition(tCar_spec* car, tU32 pTime);
 
 void ControlOurCar(tU32 pTime_difference);
+int ModernHandlingEnabled(void);
 
 void CalcEngineForce(tCar_spec* c, br_scalar dt);
 

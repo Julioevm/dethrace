@@ -232,7 +232,41 @@ tU32 gMechanics_time_sync;
 // GLOBAL: CARM95 0x00550748
 int gNum_cars_and_non_cars;
 
-#define PHYSICS_STEP_COUNT 5
+#define MAX_PHYSICS_CATCHUP_MS (5 * PHYSICS_STEP_TIME)
+#define MODERN_PHYSICS_STEP_TIME 20
+
+int ModernHandlingEnabled(void) {
+    return harness_game_config.modern_handling && gNet_mode == eNet_mode_none;
+}
+
+static void ControlCarModern(tCar_spec* car, br_scalar dt) {
+    br_scalar input = (int)car->keys.left - (int)car->keys.right;
+    br_scalar speed = BrVector3Length(&car->v);
+    br_scalar limit = car->maxcurve;
+    br_scalar target;
+    br_scalar response;
+
+    if (car->joystick.left >= 0 || car->joystick.right >= 0) {
+        input = (MAX(0, car->joystick.left) - MAX(0, car->joystick.right)) / 65535.f;
+        input = MAX(-1.f, MIN(1.f, input));
+    }
+    if (input == 0.f && car->keys.holdw) {
+        return;
+    }
+    // Keep full lock at low speed. Reduce curvature faster than 1/speed
+    // so the tyres can still carry drive force through a fast corner.
+    if (speed > 8.f) {
+        br_scalar speed_ratio = 8.f / speed;
+        limit *= speed_ratio * sqrtf(speed_ratio);
+    }
+    target = input * limit;
+    if (input == 0.f) {
+        response = 12.f * harness_game_config.self_centring_speed;
+    } else {
+        response = (car->curvature * input < 0.f ? 12.f : 7.f) * harness_game_config.steering_sensitivity;
+    }
+    car->curvature += (target - car->curvature) * (1.f - expf(-response * dt));
+}
 
 // IDA: void __usercall DamageUnit(tCar_spec *pCar@<EAX>, int pUnit_type@<EDX>, int pDamage_amount@<EBX>)
 // FUNCTION: CARM95 0x004751c0
@@ -956,7 +990,9 @@ void ControlOurCar(tU32 pTime_difference) {
                 }
             }
         }
-        ControlCar[gControl__car](car, pTime_difference / 1000.0f);
+        if (!ModernHandlingEnabled()) {
+            ControlCar[gControl__car](car, pTime_difference / 1000.0f);
+        }
         RememberSafePosition(car, pTime_difference);
         if (gCamera_reset) {
             BrVector3SetFloat(&minus_k, 0.0f, 0.0f, -1.0f);
@@ -1099,6 +1135,7 @@ void PrepareCars(tU32 pFrame_start_time) {
 void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
     tCar_spec* car;
     br_vector3 minus_k;
+    br_vector3 view_velocity;
     int i;
     int wheel;
 
@@ -1120,14 +1157,11 @@ void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
         BrVector3Negate(&minus_k, (br_vector3*)car->car_master_actor->t.t.mat.m[2]);
         if (car->speed > 0.0001f) {
             if (gLast_mechanics_time > pLast_frame_time && gCar_to_view == car) {
-                BrVector3Sub(&car->old_v, &car->old_v, &car->v);
-#ifdef DETHRACE_FIX_BUGS
-                BrVector3Scale(&car->old_v, &car->old_v, (gLast_mechanics_time - pLast_frame_time) / (gDt * 1000.0f));
-#else
-                BrVector3Scale(&car->old_v, &car->old_v, (gLast_mechanics_time - pLast_frame_time) / (float)PHYSICS_STEP_TIME);
-#endif
-                BrVector3Accumulate(&car->old_v, &car->v);
-                BrVector3Normalise(&car->direction, &car->old_v);
+                // Several frames can share this physics step. Preserve its starting velocity.
+                BrVector3Sub(&view_velocity, &car->old_v, &car->v);
+                BrVector3Scale(&view_velocity, &view_velocity, (gLast_mechanics_time - pLast_frame_time) / (gDt * 1000.0f));
+                BrVector3Accumulate(&view_velocity, &car->v);
+                BrVector3Normalise(&car->direction, &view_velocity);
             } else {
                 BrVector3Normalise(&car->direction, &car->v);
             }
@@ -1302,6 +1336,7 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
     tNon_car_spec* non_car;
     tU32 time_step;
     tU32 frame_end_time;
+    int per_frame = 0;
 
     step_number = 0;
     frame_end_time = pTime_difference + last_frame_time;
@@ -1311,13 +1346,15 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
     if (gNet_mode == eNet_mode_client) {
         ForceRebuildActiveCarList();
     }
-    if (gLast_mechanics_time < last_frame_time) {
-        gLast_mechanics_time = PHYSICS_STEP_TIME * (last_frame_time / PHYSICS_STEP_TIME);
+    time_step = ModernHandlingEnabled() ? MODERN_PHYSICS_STEP_TIME : PHYSICS_STEP_TIME;
 #ifdef DETHRACE_FIX_BUGS
-        if (harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME) {
-            gLast_mechanics_time = last_frame_time;
-        }
+    per_frame = !ModernHandlingEnabled() && harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME;
+    if (per_frame) {
+        time_step = MAX(1, pTime_difference);
+    }
 #endif
+    if (gLast_mechanics_time < last_frame_time) {
+        gLast_mechanics_time = per_frame ? last_frame_time : last_frame_time - last_frame_time % time_step;
     }
     GetNonCars();
     if (frame_end_time <= gLast_mechanics_time) {
@@ -1330,18 +1367,10 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
     gDoing_physics = 1;
     PrepareCars(last_frame_time);
 
-    time_step = PHYSICS_STEP_TIME;
-    gDt = PHYSICS_STEP_TIME / 1000.0f;
-
-#ifdef DETHRACE_FIX_BUGS
-    if (harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME) {
-        time_step = pTime_difference > 0 ? pTime_difference : 1;
-        gDt = time_step / 1000.0f;
-    }
-#endif
+    gDt = time_step / 1000.0f;
 
     gMechanics_time_sync = pTime_difference - (gLast_mechanics_time - last_frame_time);
-    while (gLast_mechanics_time < frame_end_time && step_number < PHYSICS_STEP_COUNT) {
+    while (gLast_mechanics_time < frame_end_time && step_number * time_step < MAX_PHYSICS_CATCHUP_MS) {
         step_number++;
         ResetOldmat();
         BrVector3Copy(&gProgram_state.current_car.old_v, &gProgram_state.current_car.v);
@@ -1583,6 +1612,9 @@ void MoveAndCollideCar(tCar_spec* car, br_scalar dt) {
     }
     MungeSpecialVolume(car_info);
     if (car->driver >= 3) {
+        if (car == &gProgram_state.current_car && ModernHandlingEnabled()) {
+            ControlCarModern(car, dt);
+        }
         CalcEngineForce(car, dt);
         CalcForce(car, dt);
         DoRevs(car, dt);
@@ -2326,7 +2358,7 @@ void CalcForce(tCar_spec* c, br_scalar dt) {
         BrVector3Scale(&v_batwick, &v_batwick, -(GRAVITY * c->M));
         BrVector3Accumulate(&f, &v_batwick);
     }
-    if (c->driver >= eDriver_net_human) {
+    if (c->driver >= eDriver_net_human && !(c == &gProgram_state.current_car && ModernHandlingEnabled())) {
         SteeringSelfCentre(c, dt, &c->road_normal);
     }
     if (normnum != 0) {

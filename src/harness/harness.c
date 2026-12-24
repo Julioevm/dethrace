@@ -9,6 +9,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -272,6 +273,9 @@ int Harness_Init(int* argc, char* argv[]) {
     // this setting runs physics every frame, smoothing movement out.
     // disabled by default for now until we are happy it doesn't cause other issues
     harness_game_config.physics_per_frame = 0;
+    harness_game_config.modern_handling = 0;
+    harness_game_config.steering_sensitivity = 1.f;
+    harness_game_config.self_centring_speed = 1.f;
     // limit to 60 fps by default
     harness_game_config.fps = 60;
     // do not freeze timer
@@ -303,6 +307,11 @@ int Harness_Init(int* argc, char* argv[]) {
     if (Harness_ProcessCommandLine(argc, argv) != 0) {
         fprintf(stderr, "Failed to parse harness command line\n");
         return 1;
+    }
+
+    if (harness_game_config.modern_handling) {
+        LOG_INFO3("Modern Handling (single-player): steering sensitivity %.2f, self-centring speed %.2f",
+            harness_game_config.steering_sensitivity, harness_game_config.self_centring_speed);
     }
 
     // now resolve the platform
@@ -367,6 +376,9 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             char* s = strstr(argv[i], "=");
             harness_debug_level = atoi(s + 1);
             LOG_INFO2("debug level set to %d", harness_debug_level);
+            consumed = 1;
+        } else if (strcasecmp(argv[i], "--modern-handling") == 0) {
+            harness_game_config.modern_handling = 1;
             consumed = 1;
         } else if (strstr(argv[i], "--physics-step-time=") != NULL) {
             // backwards compat, see `physics-per-frame`
@@ -461,6 +473,16 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
     return 0;
 }
 
+static float SteeringMultiplier(const char* value, float fallback, int allow_zero) {
+    char* end;
+    float multiplier = strtof(value, &end);
+
+    if (end == value || *end != '\0' || !isfinite(multiplier) || multiplier < 0.f || (!allow_zero && multiplier == 0.f)) {
+        return fallback;
+    }
+    return multiplier;
+}
+
 static int Harness_Ini_Callback(void* user, const char* section, const char* name, const char* value) {
     int i;
     float f;
@@ -496,6 +518,12 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
         gGraf_spec_index = (value[0] == '1');
     } else if (MATCH("General", "PhysicsPerFrame")) {
         harness_game_config.physics_per_frame = (value[0] == '1');
+    } else if (MATCH("General", "ModernHandling")) {
+        harness_game_config.modern_handling = (value[0] == '1');
+    } else if (MATCH("General", "SteeringSensitivity")) {
+        harness_game_config.steering_sensitivity = SteeringMultiplier(value, harness_game_config.steering_sensitivity, 0);
+    } else if (MATCH("General", "SelfCentringSpeed")) {
+        harness_game_config.self_centring_speed = SteeringMultiplier(value, harness_game_config.self_centring_speed, 1);
     }
 
     else if (MATCH("Cheats", "EditMode")) {

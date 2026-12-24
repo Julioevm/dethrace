@@ -434,6 +434,13 @@ void UpdateFramePeriod(tU32* pCamera_period) {
         if (gFrame_period) {
             *pCamera_period = gFrame_period;
         }
+    } else if (ModernHandlingEnabled()) {
+        // Use consecutive clock readings, including frames shorter than 10 ms.
+        new_tick_count = GetTotalTime();
+        gLast_tick_count = gActual_last_tick_count;
+        gActual_last_tick_count = new_tick_count;
+        gFrame_period = new_tick_count - gLast_tick_count;
+        *pCamera_period = gFrame_period;
     } else {
         new_tick_count = GetTotalTime();
         gLast_tick_count += gFrame_period;
@@ -466,7 +473,7 @@ void UpdateFramePeriod(tU32* pCamera_period) {
         *pCamera_period = gFrame_period;
         gActual_last_tick_count = new_tick_count;
     }
-    if (gFrame_period < 10) {
+    if (gFrame_period < 10 && !ModernHandlingEnabled()) {
         // The following makes the timer go too fast when the real frame rate is high (=low frame period)
 #ifndef DETHRACE_FIX_BUGS
         gFrame_period = 10;
