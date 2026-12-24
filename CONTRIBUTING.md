@@ -112,6 +112,14 @@ This is a C project. No C++ please.
 
 ## Unit tests
 
+The SDL 3 smoke test uses a virtual window and gamepad. It runs without game data or a desktop session.
+
+```sh
+cmake -S . -B build -DBUILD_TESTS=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
 Tests were written to cover some basic functionality at the start of the project. There is very little coverage, but tests must pass before we allow code to be merged.
 
 A subset of tests do not require `DETHRACE_ROOT_DIR`. They run via Github actions when code is committed to this repo. This allows us to keep nice and clean and avoid storing any potentially legally problematic resouces in our repo.

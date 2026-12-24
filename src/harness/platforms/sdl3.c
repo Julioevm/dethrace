@@ -1,23 +1,27 @@
 #include <SDL3/SDL.h>
+#define SDL_MAIN_HANDLED
+#include <SDL3/SDL_main.h>
 
 #include "harness.h"
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/trace.h"
 #include "sdl3_scancode_map.h"
-#include "sdl3_syms.h"
 
 SDL_COMPILE_TIME_ASSERT(sdl3_platform_requires_SDL3, SDL_MAJOR_VERSION == 3);
 
 static SDL_Window* window;
 static SDL_Renderer* renderer;
 static SDL_Texture* screen_texture;
+static SDL_Texture* scene_texture;
 static uint32_t converted_palette[256];
 static br_pixelmap* last_screen_src;
 
 static SDL_GLContext gl_context;
 
 static int render_width, render_height;
+static int classic_width, classic_height;
+static double frame_deadline;
 
 static void (*gKeyHandler_func)(void);
 
@@ -33,49 +37,89 @@ static struct {
 extern void QuitGame(void);
 extern br_pixelmap* gBack_screen;
 
-#ifdef DETHRACE_SDL_DYNAMIC
-#ifdef _WIN32
-static const char* const possible_locations[] = {
-    "SDL3.dll",
-};
-#elif defined(__APPLE__)
-#define SHARED_OBJECT_NAME "libSDL3"
-#define SDL3_LIBNAME "libSDL3.dylib"
-#define SDL3_FRAMEWORK "SDL3.framework/Versions/A/SDL3"
-static const char* const possible_locations[] = {
-    "@loader_path/" SDL3_LIBNAME,                     /* MyApp.app/Contents/MacOS/libSDL3_dylib */
-    "@loader_path/../Frameworks/" SDL3_FRAMEWORK,     /* MyApp.app/Contents/Frameworks/SDL3_framework */
-    "@executable_path/" SDL3_LIBNAME,                 /* MyApp.app/Contents/MacOS/libSDL3_dylib */
-    "@executable_path/../Frameworks/" SDL3_FRAMEWORK, /* MyApp.app/Contents/Frameworks/SDL3_framework */
-    "/Library/Frameworks/" SDL3_FRAMEWORK,            /* /Library/Frameworks/SDL3_framework */
-    SDL3_LIBNAME                                      /* oh well, anywhere the system can see the .dylib (/usr/local/lib or whatever) */
-};
-#else
-#include "elfdlopennote.h"
-#ifdef ELF_NOTE_DLOPEN
-ELF_NOTE_DLOPEN(
-    "SDL3",
-    "Platform-specific operations such as creating windows and handling events",
-    ELF_NOTE_DLOPEN_PRIORITY_RECOMMENDED,
-    "libSDL3.so.0",
-    "libSDL3.so");
-#endif
-static const char* const possible_locations[] = {
-    "libSDL3.so.0",
-    "libSDL3.so",
-};
-#endif
+static void limit_fps(void) {
+    double frequency = (double)SDL_GetPerformanceFrequency();
+    double now = SDL_GetPerformanceCounter() / frequency;
+    double wait = FrameWait(&frame_deadline, now, harness_game_config.fps);
+    if (wait > 0.) {
+        SDL_Delay((Uint32)(wait * 1000. + 0.5));
+    }
+}
 
-static void* sdl3_so;
-#endif
+static SDL_Rect display_bounds(void) {
+    SDL_Rect bounds = { 0 };
+    int index = harness_game_config.display.monitor;
+    int count = 0;
+    SDL_DisplayID* ids = SDL_GetDisplays(&count);
+    if (ids && count > 0) {
+        SDL_GetDisplayBounds(ids[index >= 0 && index < count ? index : 0], &bounds);
+    }
+    SDL_free(ids);
+    return bounds;
+}
 
-#define SDL_NAME "SDL3"
-#define OBJECT_NAME sdl3_so
-#define SYMBOL_PREFIX SDL3_
-#define FOREACH_SDLX_SYM FOREACH_SDL3_SYM
+static void configure_window(SDL_Rect bounds, int w, int h) {
+    if (bounds.w && bounds.h) {
+        SDL_SetWindowPosition(window, bounds.x + (bounds.w - w) / 2, bounds.y + (bounds.h - h) / 2);
+    }
+    if (harness_game_config.start_full_screen) {
+        SDL_SetWindowFullscreen(window, true);
+    }
+}
 
-#include "sdl_dyn_common.h"
-#include "sdl_display.h"
+static void create_scene_texture(void) {
+    tDisplayOptions* options = &harness_game_config.display;
+    classic_width = render_width;
+    classic_height = render_height;
+    if (options->width) {
+        scene_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888,
+            SDL_TEXTUREACCESS_STREAMING, options->width, options->height);
+        if (scene_texture && SDL_SetTextureScaleMode(scene_texture, SDL_SCALEMODE_NEAREST)) {
+            options->scene_enabled = 1;
+        } else {
+            LOG_WARN2("Using classic resolution: %s", SDL_GetError());
+            if (scene_texture) {
+                SDL_DestroyTexture(scene_texture);
+                scene_texture = NULL;
+            }
+            options->width = options->height = 0;
+        }
+    }
+}
+
+static void present_software(br_pixelmap* buffer) {
+    int w = buffer->width;
+    int h = buffer->height;
+    int pitch;
+    void* pixels;
+    SDL_Texture* texture = screen_texture;
+    if (scene_texture && w == harness_game_config.display.width && h == harness_game_config.display.height) {
+        texture = scene_texture;
+    } else if (w != classic_width || h != classic_height) {
+        return;
+    }
+    if (render_width != w || render_height != h) {
+        render_width = w;
+        render_height = h;
+        SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    }
+    if (!SDL_LockTexture(texture, NULL, &pixels, &pitch)) {
+        return;
+    }
+    for (int y = 0; y < h; ++y) {
+        const Uint8* src = (Uint8*)buffer->pixels + y * buffer->row_bytes;
+        Uint32* dst = (Uint32*)((Uint8*)pixels + y * pitch);
+        for (int x = 0; x < w; ++x) {
+            dst[x] = converted_palette[src[x]];
+        }
+    }
+    SDL_UnlockTexture(texture);
+    SDL_RenderClear(renderer);
+    SDL_RenderTexture(renderer, texture, NULL, NULL);
+    limit_fps();
+    SDL_RenderPresent(renderer);
+    last_screen_src = buffer;
+}
 
 static void calculate_viewport(int window_width, int window_height) {
     int vp_width, vp_height;
@@ -109,7 +153,7 @@ static int SDL3_Harness_SetWindowPos(void* hWnd, int x, int y, int nWidth, int n
         nWidth = 640;
         nHeight = 400;
     }
-    SDL3_SetWindowSize(hWnd, nWidth, nHeight);
+    SDL_SetWindowSize(hWnd, nWidth, nHeight);
     return 0;
 }
 
@@ -117,22 +161,22 @@ static SDL_Gamepad* gamepad;
 
 static void CloseGamepad(void) {
     if (gamepad) {
-        SDL3_CloseGamepad(gamepad);
+        SDL_CloseGamepad(gamepad);
         gamepad = NULL;
     }
 }
 
 static void RefreshGamepad(void) {
-    if (gamepad && SDL3_GamepadConnected(gamepad)) {
+    if (gamepad && SDL_GamepadConnected(gamepad)) {
         return;
     }
     CloseGamepad();
     int count = 0;
-    SDL_JoystickID* ids = SDL3_GetGamepads(&count);
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
     for (int i = 0; ids && i < count && !gamepad; ++i) {
-        gamepad = SDL3_OpenGamepad(ids[i]);
+        gamepad = SDL_OpenGamepad(ids[i]);
     }
-    SDL3_free(ids);
+    SDL_free(ids);
 }
 
 static int ReadGamepadInput(tDriveInput input) {
@@ -140,37 +184,47 @@ static int ReadGamepadInput(tDriveInput input) {
     case kUnbound:
         return 0;
     case kLeftX:
-        return SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
+        return SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
     case kRightX:
-        return SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);
+        return SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);
     case kLeftTrigger:
-        return SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+        return SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
     case kRightTrigger:
-        return SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+        return SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
     default:
-        return SDL3_GetGamepadButton(gamepad, (SDL_GamepadButton)input) ? 32767 : 0;
+        return SDL_GetGamepadButton(gamepad, (SDL_GamepadButton)input) ? 32767 : 0;
     }
 }
 
 static void SDL3_Harness_GetGamepadState(tHarness_gamepad* state) {
-    if (!gamepad || !(SDL3_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS)) {
+    if (!gamepad || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS)) {
         return;
     }
     GamepadPoll(&harness_game_config.bindings, ReadGamepadInput, state);
 }
 
 static void SDL3_Harness_DestroyWindow(void) {
-    // SDL3_GL_DeleteContext(context);
+    if (gl_context) {
+        SDL_GL_DestroyContext(gl_context);
+        gl_context = NULL;
+    }
+    if (renderer) {
+        SDL_DestroyRenderer(renderer);
+        renderer = NULL;
+        screen_texture = NULL;
+        scene_texture = NULL;
+        last_screen_src = NULL;
+    }
     if (window != NULL) {
-        SDL3_DestroyWindow(window);
+        SDL_DestroyWindow(window);
     }
     CloseGamepad();
-    SDL3_Quit();
+    SDL_Quit();
     window = NULL;
+    memset(key_state, 0, sizeof(key_state));
 }
 
 // Checks whether the `flag_check` is the only modifier applied.
-// e.g. is_only_modifier(event.key.keysym.mod, KMOD_ALT) returns true when only the ALT key was pressed
 static int is_only_key_modifier(SDL_Keymod modifier_flags, SDL_Keymod flag_check) {
     return (modifier_flags & flag_check) && (modifier_flags & (SDL_KMOD_CTRL | SDL_KMOD_SHIFT | SDL_KMOD_ALT | SDL_KMOD_GUI)) == (modifier_flags & flag_check);
 }
@@ -178,7 +232,7 @@ static int is_only_key_modifier(SDL_Keymod modifier_flags, SDL_Keymod flag_check
 static void SDL3_Harness_ProcessWindowMessages(void) {
     SDL_Event event;
 
-    while (SDL3_PollEvent(&event)) {
+    while (SDL_PollEvent(&event)) {
         switch (event.type) {
         case SDL_EVENT_GAMEPAD_ADDED:
         case SDL_EVENT_GAMEPAD_REMOVED:
@@ -186,35 +240,35 @@ static void SDL3_Harness_ProcessWindowMessages(void) {
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
-            if (event.key.windowID != SDL3_GetWindowID(window)) {
+            if (event.key.windowID != SDL_GetWindowID(window)) {
                 continue;
             }
             if (event.key.key == SDLK_RETURN) {
                 if (event.key.type == SDL_EVENT_KEY_DOWN) {
-                    if ((event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_SHIFT | SDL_KMOD_ALT | SDL_KMOD_GUI))) {
+                    if (event.key.mod & (SDL_KMOD_CTRL | SDL_KMOD_SHIFT | SDL_KMOD_ALT | SDL_KMOD_GUI)) {
                         // Ignore keydown of RETURN when used together with some modifier
-                        return;
+                        break;
                     }
-                } else if (event.key.type == SDL_EVENT_KEY_UP) {
-                    if (is_only_key_modifier(event.key.mod, SDL_KMOD_ALT)) {
-                        SDL3_SetWindowFullscreen(window, (SDL3_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) ? 0 : SDL_WINDOW_FULLSCREEN);
-                    }
+                } else if (is_only_key_modifier(event.key.mod, SDL_KMOD_ALT)) {
+                    SDL_SetWindowFullscreen(window, !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN));
                 }
             }
 
             // Map incoming SDL scancode to PC scan code as used by game code
-            int dethrace_scancode = sdl_scancode_map[event.key.scancode];
-            if (dethrace_scancode == 0) {
-                LOG_WARN3("unexpected scan code %s (%d)", SDL3_GetScancodeName(event.key.scancode), event.key.scancode);
-                return;
+            unsigned int scancode = event.key.scancode;
+            if (scancode >= SDL_SCANCODE_COUNT || sdl_scancode_map[scancode] == 0) {
+                break;
             }
-
+            int dethrace_scancode = sdl_scancode_map[scancode];
+            br_uint_32 key_mask = 1u << (dethrace_scancode & 0x1F);
             if (event.type == SDL_EVENT_KEY_DOWN) {
-                key_state[dethrace_scancode >> 5] |= (1 << (dethrace_scancode & 0x1F));
+                key_state[dethrace_scancode >> 5] |= key_mask;
             } else {
-                key_state[dethrace_scancode >> 5] &= ~(1 << (dethrace_scancode & 0x1F));
+                key_state[dethrace_scancode >> 5] &= ~key_mask;
             }
-            gKeyHandler_func();
+            if (gKeyHandler_func) {
+                gKeyHandler_func();
+            }
             break;
 
         case SDL_EVENT_WINDOW_RESIZED:
@@ -236,34 +290,36 @@ static void SDL3_Harness_GetKeyboardState(br_uint_32* buffer) {
 }
 
 static int SDL3_Harness_GetMouseButtons(int* pButton1, int* pButton2) {
-    if (SDL3_GetMouseFocus() != window) {
+    if (SDL_GetMouseFocus() != window) {
         *pButton1 = 0;
         *pButton2 = 0;
         return 0;
     }
-    int state = SDL3_GetMouseState(NULL, NULL);
+    SDL_MouseButtonFlags state = SDL_GetMouseState(NULL, NULL);
     *pButton1 = state & SDL_BUTTON_LMASK;
     *pButton2 = state & SDL_BUTTON_RMASK;
     return 0;
 }
 
 static int SDL3_Harness_GetMousePosition(int* pX, int* pY) {
-    int window_width, window_height;
     float fWX, fWY;
     float fX, fY;
 
-    if (SDL3_GetMouseFocus() != window) {
+    if (SDL_GetMouseFocus() != window) {
         return 0;
     }
-    SDL3_GetWindowSize(window, &window_width, &window_height);
-
-    SDL3_GetMouseState(&fWX, &fWY);
+    SDL_GetMouseState(&fWX, &fWY);
     if (renderer != NULL) {
         // software renderer
-        SDL3_RenderCoordinatesFromWindow(renderer, fWX, fWY, &fX, &fY);
+        if (!SDL_RenderCoordinatesFromWindow(renderer, fWX, fWY, &fX, &fY)) {
+            return 0;
+        }
     } else {
-        // hardware renderer
-        // handle case where window is stretched larger than the pixel size
+        // Map the stretched OpenGL window to the game's coordinate space.
+        int window_width, window_height;
+        if (!SDL_GetWindowSize(window, &window_width, &window_height) || window_width <= 0 || window_height <= 0) {
+            return 0;
+        }
         fX = fWX * (640.0f / window_width);
         fY = fWY * (480.0f / window_height);
     }
@@ -274,7 +330,7 @@ static int SDL3_Harness_GetMousePosition(int* pX, int* pY) {
 
 static int SDL3_Harness_ShowErrorMessage(char* title, char* message) {
     fprintf(stderr, "%s", message);
-    SDL3_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, message, window);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, message, window);
     return 0;
 }
 
@@ -282,7 +338,7 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
     int window_width, window_height;
     SDL_Rect bounds;
     tDisplayOptions* options = &harness_game_config.display;
-    Uint32 extra_window_flags;
+    SDL_WindowFlags extra_window_flags = SDL_WINDOW_RESIZABLE;
 
     render_width = width;
     render_height = height;
@@ -296,12 +352,12 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         window_height = 480;
     }
 
-    if (!SDL3_Init(SDL_INIT_VIDEO)) {
-        LOG_PANIC2("SDL_INIT_VIDEO error: %s", SDL3_GetError());
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        LOG_PANIC2("SDL_INIT_VIDEO error: %s", SDL_GetError());
     }
     if ((harness_game_config.modern_handling
             || (harness_game_config.chase_preset != eChaseClassic && harness_game_config.chase_orbit))
-        && SDL3_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        && SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
         RefreshGamepad();
     }
 
@@ -312,7 +368,6 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         window_width = options->width;
         window_height = options->height;
     }
-    extra_window_flags = SDL_WINDOW_RESIZABLE;
     frame_deadline = 0.;
     last_screen_src = NULL;
     scene_texture = NULL;
@@ -320,83 +375,86 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
     renderer = NULL;
 
     if (window_type == eWindow_type_opengl) {
-        SDL3_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-        SDL3_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-        SDL3_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
 
-        window = SDL3_CreateWindow(title,
+        window = SDL_CreateWindow(title,
             window_width, window_height,
             extra_window_flags | SDL_WINDOW_OPENGL);
 
         if (window == NULL) {
-            LOG_PANIC2("Failed to create window: %s", SDL3_GetError());
+            LOG_PANIC2("Failed to create window: %s", SDL_GetError());
         }
         configure_window(bounds, window_width, window_height);
-        gl_context = SDL3_GL_CreateContext(window);
+        gl_context = SDL_GL_CreateContext(window);
 
         if (gl_context == NULL) {
             // FIXME: recreate window (perhaps first create a hidden window)
-            LOG_WARN2("Failed to create OpenGL core profile: %s. Trying OpenGLES...", SDL3_GetError());
-            SDL3_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-            SDL3_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-            SDL3_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-            gl_context = SDL3_GL_CreateContext(window);
+            LOG_WARN2("Failed to create OpenGL core profile: %s. Trying OpenGLES...", SDL_GetError());
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+            gl_context = SDL_GL_CreateContext(window);
         }
         if (gl_context == NULL) {
-            LOG_PANIC2("Failed to create OpenGL context: %s", SDL3_GetError());
+            LOG_PANIC2("Failed to create OpenGL context: %s", SDL_GetError());
         }
-        SDL3_GL_SetSwapInterval(options->vsync);
+        SDL_GL_SetSwapInterval(options->vsync);
 
     } else {
-        window = SDL3_CreateWindow(title,
+        window = SDL_CreateWindow(title,
             window_width, window_height,
             extra_window_flags);
         if (window == NULL) {
-            LOG_PANIC2("Failed to create window: %s", SDL3_GetError());
+            LOG_PANIC2("Failed to create window: %s", SDL_GetError());
         }
 
         configure_window(bounds, window_width, window_height);
-        renderer = SDL3_CreateRenderer(window, NULL);
+        renderer = SDL_CreateRenderer(window, NULL);
         if (renderer == NULL) {
-            LOG_PANIC2("Failed to create renderer: %s", SDL3_GetError());
+            LOG_PANIC2("Failed to create renderer: %s", SDL_GetError());
         }
-        SDL3_SetRenderVSync(renderer, options->vsync);
-        SDL3_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
-        SDL3_SetRenderLogicalPresentation(renderer, render_width, render_height, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+        SDL_SetRenderVSync(renderer, options->vsync);
+        SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+        SDL_SetRenderLogicalPresentation(renderer, render_width, render_height, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
-        screen_texture = SDL3_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
+        screen_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, width, height);
         if (screen_texture == NULL) {
             const SDL_PixelFormat* renderer_formats = NULL;
-            SDL_PropertiesID renderer_props = SDL3_GetRendererProperties(renderer);
+            SDL_PropertiesID renderer_props = SDL_GetRendererProperties(renderer);
             if (renderer_props) {
-                renderer_formats = SDL3_GetPointerProperty(renderer_props, SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, NULL);
+                renderer_formats = SDL_GetPointerProperty(renderer_props, SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, NULL);
                 if (renderer_formats) {
                     for (Uint32 i = 0; renderer_formats[i] != SDL_PIXELFORMAT_UNKNOWN; i++) {
-                        LOG_INFO2("%s\n", SDL3_GetPixelFormatName(renderer_formats[i]));
+                        LOG_INFO2("%s\n", SDL_GetPixelFormatName(renderer_formats[i]));
                     }
                 }
             }
-            LOG_PANIC2("Failed to create renderer texture (%s)", SDL3_GetError());
+            LOG_PANIC2("Failed to create renderer texture (%s)", SDL_GetError());
         }
-        if (!SDL3_SetTextureScaleMode(screen_texture, SDL_SCALEMODE_NEAREST)) {
-            LOG_PANIC2("Failed to set texture scale mode: %s", SDL3_GetError());
+        if (!SDL_SetTextureScaleMode(screen_texture, SDL_SCALEMODE_NEAREST)) {
+            LOG_PANIC2("Failed to set texture scale mode: %s", SDL_GetError());
         }
         create_scene_texture();
     }
 
-    SDL3_HideCursor();
+    SDL_HideCursor();
 
     viewport.x = 0;
     viewport.y = 0;
     viewport.scale_x = 1;
     viewport.scale_y = 1;
+    if (SDL_GetWindowSize(window, &window_width, &window_height)) {
+        calculate_viewport(window_width, window_height);
+    }
 }
 
 static void SDL3_Harness_Swap(br_pixelmap* back_buffer) {
     SDL3_Harness_ProcessWindowMessages();
     if (gl_context != NULL) {
         limit_fps();
-        SDL3_GL_SwapWindow(window);
+        SDL_GL_SwapWindow(window);
     } else {
         present_software(back_buffer);
     }
@@ -419,28 +477,26 @@ static void SDL3_Harness_GetViewport(int* x, int* y, float* width_multipler, flo
 }
 
 static uint32_t SDL3_Harness_GetTicks(void) {
-    return SDL3_GetTicks();
+    return SDL_GetTicks();
 }
 
 static int SDL3_Harness_ShowCursor(int show) {
     if (show) {
-        SDL3_ShowCursor();
+        SDL_ShowCursor();
     } else {
-        SDL3_HideCursor();
+        SDL_HideCursor();
     }
     return 0;
 }
 
 static void* SDL3_Harness_GL_GetProcAddress(const char* name) {
-    return SDL3_GL_GetProcAddress(name);
+    return (void*)SDL_GL_GetProcAddress(name);
 }
 
 static int SDL3_Harness_Platform_Init(tHarness_platform* platform) {
-    if (SDL3_LoadSymbols() != 0) {
-        return 1;
-    }
+    SDL_SetMainReady();
     platform->ProcessWindowMessages = SDL3_Harness_ProcessWindowMessages;
-    platform->Sleep = SDL3_Delay;
+    platform->Sleep = SDL_Delay;
     platform->GetTicks = SDL3_Harness_GetTicks;
     platform->ShowCursor = SDL3_Harness_ShowCursor;
     platform->SetWindowPos = SDL3_Harness_SetWindowPos;
@@ -458,7 +514,7 @@ static int SDL3_Harness_Platform_Init(tHarness_platform* platform) {
     platform->GL_GetProcAddress = SDL3_Harness_GL_GetProcAddress;
     platform->GetViewport = SDL3_Harness_GetViewport;
     return 0;
-};
+}
 
 const tPlatform_bootstrap SDL3_bootstrap = {
     "sdl3",

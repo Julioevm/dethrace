@@ -26,7 +26,7 @@ target_sources(harness PRIVATE
 
 A `Platform` in _dethrace_ implements windowing and input handling.
 
-The default platform is `SDL2`, which uses SDL2 for windowing and input. See [platforms/sdl_opengl.c](https://github.com/dethrace-labs/dethrace/blob/main/src/harness/platforms/sdl2.c).
+Dethrace uses SDL 3 for windowing and input. See the [SDL 3 platform implementation](../src/harness/platforms/sdl3.c).
 
 To add a new `Platform`:
 
@@ -64,7 +64,7 @@ To add a new `Platform`:
    endif()
    ```
 
-4. Hook up all the function pointers using the [sdl2 platform](https://github.com/dethrace-labs/dethrace/blob/main/src/harness/platforms/sdl2.c) as a guide.
+4. Hook up all the function pointers using the [SDL 3 platform](../src/harness/platforms/sdl3.c) as a guide.
 
 5. Run cmake to update your build with the new platform
    ```sh

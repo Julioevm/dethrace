@@ -1,12 +1,12 @@
-#ifndef SDL_SCANCODE_MAP_H
-#define SDL_SCANCODE_MAP_H
+#ifndef SDL3_SCANCODE_MAP_H
+#define SDL3_SCANCODE_MAP_H
 
 #include "dethrace_scancodes.h"
 #include <SDL3/SDL.h>
 
-SDL_COMPILE_TIME_ASSERT(sdl2_scancode_map_requires_SDL3, SDL_MAJOR_VERSION == 3);
+SDL_COMPILE_TIME_ASSERT(sdl3_scancode_map_requires_SDL3, SDL_MAJOR_VERSION == 3);
 
-static int sdl_scancode_map[SDL_SCANCODE_COUNT] = {
+static const int sdl_scancode_map[SDL_SCANCODE_COUNT] = {
     [SDL_SCANCODE_ESCAPE] = SCANCODE_ESCAPE,
     [SDL_SCANCODE_1] = SCANCODE_1,
     [SDL_SCANCODE_2] = SCANCODE_2,
@@ -110,4 +110,4 @@ static int sdl_scancode_map[SDL_SCANCODE_COUNT] = {
     [SDL_SCANCODE_DELETE] = SCANCODE_DELETE,
 };
 
-#endif /* _SDL2_SCANCODE_TO_DINPUT_H_ */
+#endif /* SDL3_SCANCODE_MAP_H */

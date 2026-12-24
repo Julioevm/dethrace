@@ -1,5 +1,5 @@
 #include "cameras/debug_camera.h"
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 mat4 view, projection;
 vec3 cam_pos = { 0, 0, 0 };
@@ -18,7 +18,7 @@ float yaw = 0, pitch = 0;
 int gDebugCamera_active = 0;
 
 void DebugCamera_Update(void) {
-    const Uint8* state = SDL_GetKeyboardState(NULL);
+    const bool* state = SDL_GetKeyboardState(NULL);
     if (state[SDL_SCANCODE_UP]) {
         vec3 s;
         glm_vec3_scale(cam_front, cam_speed, s);
@@ -51,7 +51,7 @@ void DebugCamera_Update(void) {
         // }
     }
 
-    int xpos, ypos;
+    float xpos, ypos;
     SDL_GetMouseState(&xpos, &ypos);
 
     if (firstMouse) {

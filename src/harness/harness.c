@@ -22,27 +22,15 @@ extern int gGraf_spec_index;
 
 extern void Harness_Platform_Init(tHarness_platform* platform);
 
-extern const tPlatform_bootstrap SDL1_bootstrap;
-extern const tPlatform_bootstrap SDL2_bootstrap;
+#ifdef DETHRACE_PLATFORM_SDL3
 extern const tPlatform_bootstrap SDL3_bootstrap;
+#endif
 
 static const tPlatform_bootstrap* platform_bootstraps[] = {
-#if defined(DETHRACE_PLATFORM_SDL3)
+#ifdef DETHRACE_PLATFORM_SDL3
     &SDL3_bootstrap,
-#define HAS_PLATFORM_BOOTSTRAP
 #endif
-#if defined(DETHRACE_PLATFORM_SDL2)
-    &SDL2_bootstrap,
-#define HAS_PLATFORM_BOOTSTRAP
-#endif
-#if defined(DETHRACE_PLATFORM_SDL1)
-    &SDL1_bootstrap,
-#define HAS_PLATFORM_BOOTSTRAP
-#endif
-#ifndef HAS_PLATFORM_BOOTSTRAP
-    // This is the case for MSVC 4.20 builds
     NULL
-#endif
 };
 
 #define safe_strcpy(DEST, SRC)                \
@@ -75,7 +63,7 @@ static int Harness_InitPlatform(void) {
 
     if (strlen(harness_game_config.platform_name) != 0) {
         size_t i;
-        for (i = 0; i < BR_ASIZE(platform_bootstraps); i++) {
+        for (i = 0; platform_bootstraps[i] != NULL; i++) {
             if (strcasecmp(platform_bootstraps[i]->name, harness_game_config.platform_name) == 0) {
                 if ((platform_bootstraps[i]->capabilities & required_caps) != required_caps) {
                     fprintf(stderr, "Platform \"%s\" does not support required capabilities. Try another video driver and/or add/remove --opengl\n", platform_bootstraps[i]->name);
@@ -95,7 +83,7 @@ static int Harness_InitPlatform(void) {
         }
     } else {
         size_t i;
-        for (i = 0; i < BR_ASIZE(platform_bootstraps); i++) {
+        for (i = 0; platform_bootstraps[i] != NULL; i++) {
             LOG_DEBUG2("Attempting video driver \"%s\"", platform_bootstraps[i]->name);
             if ((platform_bootstraps[i]->capabilities & required_caps) != required_caps) {
                 fprintf(stderr, "Skipping platform \"%s\". Does not support required capabilities.\n", platform_bootstraps[i]->name);
@@ -460,7 +448,7 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
                 consumed = 2;
             }
         } else if (strcasecmp(argv[i], "--platform") == 0) {
-            if (i < *argc + 1) {
+            if (i + 1 < *argc) {
                 safe_strcpy(harness_game_config.platform_name, argv[i + 1]);
                 consumed = 2;
             }

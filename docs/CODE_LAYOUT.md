@@ -31,4 +31,4 @@ Implements the [RAD Smacker lib](https://wiki.multimedia.cx/index.php/RAD_Game_T
 ### harness
 
 - Provides functions that the original game logic calls to implement modern cross-platform support. 
-- SDL2, OpenGL, miniaudio
+- SDL 3, OpenGL, miniaudio

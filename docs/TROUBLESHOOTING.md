@@ -1,25 +1,8 @@
 # Troubleshooting
 
-## "Could not find a supported platform"
+## SDL 3 library missing at startup
 
-Example output from MacOS:
-```
-[DEBUG] Harness_InitPlatform Attempting video driver "sdl3"
-[DEBUG] Harness_InitPlatform Try platform "sdl3"...
-Failed to load SDL3 function: SDL_free (dlsym(RTLD_DEFAULT, SDL_free): symbol not found)
-[DEBUG] Harness_InitPlatform Attempting video driver "sdl2"
-[DEBUG] Harness_InitPlatform Try platform "sdl2"...
-Failed to load SDL2 function: SDL_Init (dlsym(RTLD_DEFAULT, SDL_Init): symbol not found)
-[DEBUG] Harness_InitPlatform Attempting video driver "sdl1"
-[DEBUG] Harness_InitPlatform Try platform "sdl1"...
-Could not find SDL1 library
-Could not find a supported platform
-```
-
-### Solution
-Install SDL3
-
-- MacOS `brew install sdl3`
+Dethrace requires SDL 3.2 or newer. On Linux, install the SDL 3 runtime package for your distribution (`libsdl3-0` on Debian 13). On macOS, the release app bundles SDL 3. For a local build, install the library with `brew install sdl3`. On Windows, keep the matching `SDL3.dll` beside `dethrace.exe`.
 
 ## "Couldn't open General Settings file"
 

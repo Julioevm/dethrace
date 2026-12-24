@@ -5,7 +5,7 @@ Keep the original experience available. Each enhancement should have a launcher 
 ## 1. Handling and launcher · Implemented, awaiting playtesting
 
 - [x] Offer Classic and Modern single-player handling with adjustable steering and self-centring.
-- [x] Save settings and map driving inputs for SDL2 and SDL3.
+- [x] Save settings and map driving inputs with SDL 3.
 - [ ] Check keyboard and physical controller response at 30, 60 and 120 fps, including disconnects and reconnects.
 
 ## 2. Chase camera · Implemented, awaiting playtesting
@@ -17,10 +17,15 @@ Keep the original experience available. Each enhancement should have a launcher 
 
 ## 3. Display and frame pacing · Software view implemented, awaiting playtesting
 
-- [x] Expose borderless fullscreen, display selection, VSync and frame limits. Use fractional frame deadlines in SDL2 and SDL3.
+- [x] Expose borderless fullscreen, display selection, VSync and frame limits. Use fractional frame deadlines with SDL 3.
 - [ ] Compare frame times and input latency on real 60, 120 and 144 Hz displays.
 - [x] Support desktop and widescreen resolutions for the external software view. Verify 4:3, 16:9 and 21:9 projection with a test cube.
 - [ ] Playtest wheels, HUD, menu transitions and monitor switching. Explore native cockpit and 3dfx rendering separately.
+
+## SDL 3 migration · Implemented, awaiting playtesting
+
+- [x] Build and package the game with SDL 3 as the sole windowing and input backend.
+- [ ] Playtest windowed and borderless modes, OpenGL/3dfx, and controller hotplug on supported platforms.
 
 ## 4. HUD and accessibility
 

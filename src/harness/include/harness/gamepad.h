@@ -5,7 +5,7 @@ typedef enum {
     kSteer, kAccelerate, kBrake, kHandbrake, kHorn, kShiftDown, kActionCount
 } tDriveAction;
 
-// The first 15 standard buttons have the same indices in SDL2 and SDL3.
+// The standard button values match SDL_GamepadButton.
 typedef enum {
     kUnbound = -1,
     kSouth, kEast, kWest, kNorth, kBack, kGuide, kStart,

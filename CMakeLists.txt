@@ -15,7 +15,6 @@ endif()
 
 include(GNUInstallDirs)
 include(CheckCCompilerFlag)
-include(CMakeDependentOption)
 
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION")
     file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" DETHRACE_VERSION)
@@ -36,14 +35,12 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 set(DETHRACE_IDE_ARGUMENTS "" CACHE STRING "DethRace arguments (only used by MSVC when debugging")
 set(DETHRACE_IDE_ROOT_DIR "" CACHE PATH "DethRace rootdir (only used by MSVC when debugging)")
 option(DETHRACE_INSTALL "Add install target" OFF)
+option(BUILD_TESTS "Build Dethrace tests" OFF)
 option(DETHRACE_WERROR "Treat warnings as errors")
 option(DETHRACE_FIX_BUGS "Fix Dethrace bugs" ON)
 option(DETHRACE_3DFX_PATCH "Include changes from VOODOO2C.EXE" ON)
 option(DETHRACE_SOUND_ENABLED "Include audio support" ON)
 option(DETHRACE_NET_ENABLED "Include net support" ON)
-option(DETHRACE_PLATFORM_SDL1 "Support SDL 1.2 platform driver" OFF)
-option(DETHRACE_PLATFORM_SDL2 "Support SDL 2 platform driver" ON)
-option(DETHRACE_PLATFORM_SDL3 "Support SDL 3 platform driver" OFF)
 
 option(MSVC_42_FOR_RECCMP "Build with MSVC 4.2 to match assembly" OFF)
 
@@ -52,9 +49,6 @@ if(MSVC_42_FOR_RECCMP)
     set(DETHRACE_3DFX_PATCH OFF)
     set(DETHRACE_SOUND_ENABLED OFF)
     set(DETHRACE_NET_ENABLED OFF)
-    set(DETHRACE_PLATFORM_SDL1 OFF)
-    set(DETHRACE_PLATFORM_SDL2 OFF)
-    set(DETHRACE_PLATFORM_SDL3 OFF)
     set(BRENDER_BUILD_DRIVERS OFF)
 
     # Allow us to explicitly set "/MLd"
@@ -99,46 +93,8 @@ else()
     message(WARNING "Endianness could not be determined.")
 endif()
 
-set(count_sdl_platforms 0)
-
-set(DETHRACE_PLATFORMS)
-
-if(DETHRACE_PLATFORM_SDL1)
-    find_package(SDL REQUIRED)
-    list(APPEND DETHRACE_PLATFORMS SDL1)
-    math(EXPR count_sdl_platforms "${count_sdl_platforms} + 1")
-endif()
-
-if(DETHRACE_PLATFORM_SDL2)
-    find_package(SDL2 CONFIG)
-
-    if(NOT SDL2_FOUND)
-        find_package(SDL2 MODULE REQUIRED)
-    endif()
-
-    list(APPEND DETHRACE_PLATFORMS SDL2)
-    math(EXPR count_sdl_platforms "${count_sdl_platforms} + 1")
-endif()
-
-if(DETHRACE_PLATFORM_SDL3)
-    find_package(SDL3 CONFIG REQUIRED)
-    list(APPEND DETHRACE_PLATFORMS SDL3)
-    math(EXPR count_sdl_platforms "${count_sdl_platforms} + 1")
-endif()
-
-if(count_sdl_platforms GREATER 1)
-    # Force dynamic SDL when enabling 2 (or more) SDL platform backends
-    set(dynamic_sdl_force TRUE)
-else()
-    # When no SDL backend is selected, disable dynamic SDL backend
-    # Enabling one SDL backend is a don-t-care
-    set(dynamic_sdl_force FALSE)
-endif()
-
-cmake_dependent_option(DETHRACE_PLATFORM_SDL_DYNAMIC "Load SDL dynamically" FALSE "count_sdl_platforms EQUAL 1" "${dynamic_sdl_force}")
-
-if(NOT DETHRACE_PLATFORMS AND NOT MSVC_42_FOR_RECCMP)
-    message(FATAL_ERROR "No platform drivers enabled")
+if(NOT MSVC_42_FOR_RECCMP)
+    find_package(SDL3 3.2 CONFIG REQUIRED)
 endif()
 
 add_subdirectory(lib/BRender-v1.3.2)
@@ -166,4 +122,16 @@ endif()
 
 if(DETHRACE_INSTALL)
     include(InstallConfig)
+endif()
+
+if(BUILD_TESTS AND NOT MSVC_42_FOR_RECCMP)
+    enable_testing()
+    add_executable(dethrace_sdl3_test tests/sdl3.c)
+    target_link_libraries(dethrace_sdl3_test PRIVATE harness BRender::DDI SDL3::SDL3)
+    if(WIN32)
+        # The game build copies the SDL runtime beside both executables.
+        add_dependencies(dethrace_sdl3_test dethrace)
+    endif()
+    add_test(NAME dethrace_sdl3 COMMAND dethrace_sdl3_test)
+    set_tests_properties(dethrace_sdl3 PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
 endif()

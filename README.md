@@ -14,19 +14,21 @@ Dethrace is an attempt to learn how the 1997 driving/mayhem game [Carmageddon](h
 
 ### Dependencies
 
-Dethrace using CMake to build, and SDL2 at runtime. The easiest way to install them is via your favorite package manager.
+Dethrace builds with CMake and requires SDL 3.2 or newer. Install the SDL 3 development package or SDK before configuring.
 
-OSX:
-
-```sh
-brew install SDL2 cmake
-```
-
-Linux:
+macOS:
 
 ```sh
-apt-get install libsdl2-dev cmake
+brew install sdl3 cmake
 ```
+
+Debian 13 and other Debian-based distributions that provide SDL 3:
+
+```sh
+apt-get install libsdl3-dev cmake
+```
+
+On Windows, use an SDL 3 development SDK that matches your target architecture. If CMake cannot find it, set `CMAKE_PREFIX_PATH` to the SDK directory.
 
 ### Clone
 
@@ -66,7 +68,7 @@ Dethrace does not ship with any content. You'll need access to the data from the
 - [Splat Pack demo](https://rr2000.cwaboard.co.uk/R4/PC/splatdem.zip)
 - [Splat Pack Xmas demo](https://rr2000.cwaboard.co.uk/R4/PC/Splatpack_christmas_demo.zip)
 
-Dethrace generally expects to be placed into the top level Carmageddon folder. You know you have the right folder when you see the original `CARMA.EXE` there. If you are on Windows, you must also place `SDL2.dll` in the same folder.
+Dethrace generally expects to be placed into the top level Carmageddon folder. You know you have the right folder when you see the original `CARMA.EXE` there. On Windows, keep `SDL3.dll` beside `dethrace.exe`. The Windows release archive includes the DLL.
 
 ### Launcher
 See the [modernization roadmap](ROADMAP.md) for planned features and playtesting.

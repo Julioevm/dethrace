@@ -1,6 +1,6 @@
 # Configuration
 
-Dethrace looks for a `dethrace.ini` file in the [system preferences directory](https://wiki.libsdl.org/SDL2/SDL_GetPrefPath):
+Dethrace looks for a `dethrace.ini` file in the [system preferences directory](https://wiki.libsdl.org/SDL3/SDL_GetPrefPath):
 | Platform | Example Path                                                                 |
 |----------|----------------------------------------------------------------------|
 | Windows  | `C:\Users\<NAME>\AppData\Roaming\dethrace\dethrace.ini`                |
@@ -106,7 +106,7 @@ AdapterName = ""
 
 ## Display
 
-In SDL2 and SDL3, **Borderless fullscreen** uses the desktop mode. Switch between windowed and fullscreen with Alt+Enter. The launcher stores window mode and frame limit in the existing `[General]` keys, `Windowed` and `FPSLimit`. Set the frame limit to 0 for unlimited rendering. VSync can still limit presentation to the monitor refresh rate.
+**Borderless fullscreen** uses the desktop mode. Switch between windowed and fullscreen with Alt+Enter. The launcher stores window mode and frame limit in the existing `[General]` keys, `Windowed` and `FPSLimit`. Set the frame limit to 0 for unlimited rendering. VSync can still limit presentation to the monitor refresh rate.
 
 | Display key | Default | Effect |
 | --- | --- | --- |
@@ -139,7 +139,7 @@ Modern and Cinematic use the following settings in `[Camera]`. Classic ignores t
 | `Orbit` | `1` | Move the right stick horizontally to circle the car. After release, the camera holds for 0.65 seconds and eases back. Set to 0 to disable. |
 | `FixedFOV` | `0` | Set to 1 to disable speed-dependent widening. |
 
-Orbit works on SDL2 and SDL3 with either handling preset. Assigning the right stick to steering suspends orbit without changing the saved preference. To restore orbit, switch steering back to the left stick in **Controller**.
+Orbit works with either handling preset. Assigning the right stick to steering suspends orbit without changing the saved preference. To restore orbit, switch steering back to the left stick in **Controller**.
 
 ## Modern handling
 
@@ -156,7 +156,7 @@ The mode runs vehicle physics every 20 ms and takes precedence over `PhysicsPerF
 
 ### Controller support
 
-With modern handling enabled, SDL2 and SDL3 automatically use the first recognized gamepad for single-player driving. You can connect or disconnect it during a race. Keyboard controls stay active and take priority for the same steering or pedal input. Use the keyboard for menus.
+With modern handling enabled, Dethrace automatically uses the first recognized gamepad for single-player driving. You can connect or disconnect it during a race. Keyboard controls stay active and take priority for the same steering or pedal input. Use the keyboard for menus.
 
 The default mapping is shown below. In `[Controller]`, use `LeftX` or `RightX` for steering. Other actions accept `LeftTrigger`, `RightTrigger`, `South`, `East`, `West`, `North`, `LeftShoulder`, `RightShoulder`, `LeftStick` or `RightStick` (clicks), `Up`, `Down`, `Left`, `Right` (D-pad), `Back`, `Start` or `Guide`. Any action accepts `None`. Names are case-sensitive.
 

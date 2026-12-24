@@ -22,13 +22,10 @@ else()
         ${CMAKE_SOURCE_DIR}/packaging/macos/dethrace.icns
         ${CMAKE_SOURCE_DIR}/packaging/windows/dethrace.rc
     )
-    get_property(build_rpaths GLOBAL PROPERTY DETHRACE_BUILD_RPATHS)
-    set_property(TARGET dethrace APPEND PROPERTY BUILD_RPATH "${build_rpaths}")
-
     if(MSVC)
         target_link_libraries(dethrace PRIVATE dbghelp)
         target_link_options(dethrace PRIVATE /subsystem:windows /ENTRY:mainCRTStartup)
-        target_compile_definitions(dethrace PRIVATE -D_CRT_SECURE_NO_WARNINGS -DSDL_MAIN_HANDLED -DWIN32_LEAN_AND_MEAN)
+        target_compile_definitions(dethrace PRIVATE -D_CRT_SECURE_NO_WARNINGS -DWIN32_LEAN_AND_MEAN)
     endif()
 endif()
 
@@ -234,15 +231,24 @@ if(DETHRACE_IDE_ARGUMENTS)
     )
 endif()
 
-if(DETHRACE_INSTALL)
-    if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND DETHRACE_USE_LSB_GAMES)
-        install(TARGETS dethrace RUNTIME DESTINATION games)
-    else()
-        install(TARGETS dethrace
-            BUNDLE DESTINATION . COMPONENT Runtime
-            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT Runtime
+if(WIN32 AND NOT MSVC_42_FOR_RECCMP)
+    get_target_property(sdl3_library_type SDL3::SDL3 TYPE)
+    if(sdl3_library_type STREQUAL "SHARED_LIBRARY")
+        add_custom_command(TARGET dethrace POST_BUILD
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+                "$<TARGET_FILE:SDL3::SDL3>" "$<TARGET_FILE_DIR:dethrace>"
+            VERBATIM
         )
+        if(DETHRACE_INSTALL)
+            install(FILES "$<TARGET_FILE:SDL3::SDL3>"
+                DESTINATION "${CMAKE_INSTALL_BINDIR}"
+                COMPONENT Runtime
+            )
+        endif()
     endif()
+endif()
+
+if(DETHRACE_INSTALL)
     if(APPLE)
         set_target_properties(dethrace PROPERTIES
             BUNDLE True
@@ -261,55 +267,16 @@ if(DETHRACE_INSTALL)
         )
     endif()
 
-    install(TARGETS dethrace
-        BUNDLE DESTINATION . COMPONENT Runtime
-        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT Runtime
-    )
+    if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND DETHRACE_USE_LSB_GAMES)
+        install(TARGETS dethrace RUNTIME DESTINATION games)
+    else()
+        install(TARGETS dethrace
+            BUNDLE DESTINATION . COMPONENT Runtime
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT Runtime
+        )
+    endif()
 
-    if(APPLE)
-        if(DETHRACE_PLATFORM_SDL_DYNAMIC)
-            if(DETHRACE_PLATFORM_SDL2)
-                install(CODE "
-                    set(app_root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
-                    set(app \"\${app_root}/Deth Race.app\")
-                    if(NOT EXISTS \"\${app}\")
-                        set(app \"\${app_root}/${CMAKE_INSTALL_BINDIR}/Deth Race.app\")
-                    endif()
-                    file(INSTALL
-                        DESTINATION \"\${app}/Contents/MacOS\"
-                        TYPE FILE
-                        FOLLOW_SYMLINK_CHAIN
-                        FILES \"$<TARGET_FILE:SDL2::SDL2>\"
-                    )
-                    "
-                    COMPONENT Runtime
-                )
-            endif()
-
-            if(DETHRACE_PLATFORM_SDL3)
-                install(CODE "
-                    set(app_root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
-                    set(app \"\${app_root}/Deth Race.app\")
-                    if(NOT EXISTS \"\${app}\")
-                        set(app \"\${app_root}/${CMAKE_INSTALL_BINDIR}/Deth Race.app\")
-                    endif()
-                    file(INSTALL
-                        DESTINATION \"\${app}/Contents/MacOS\"
-                        TYPE FILE
-                        FOLLOW_SYMLINK_CHAIN
-                        FILES \"$<TARGET_FILE:SDL3::SDL3>\"
-                    )
-                    file(CREATE_LINK
-                        \"libSDL3.0.dylib\"
-                        \"\${app}/Contents/MacOS/libSDL3.dylib\"
-                        SYMBOLIC
-                    )
-                    "
-                    COMPONENT Runtime
-                )
-            endif()
-        endif()
-
+    if(APPLE AND NOT MSVC_42_FOR_RECCMP)
         install(CODE "
             include(BundleUtilities)
             set(app_root \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}\")
@@ -317,7 +284,7 @@ if(DETHRACE_INSTALL)
             if(NOT EXISTS \"\${app}\")
                 set(app \"\${app_root}/${CMAKE_INSTALL_BINDIR}/Deth Race.app\")
             endif()
-            fixup_bundle(\"\${app}\" \"\" \"/Library/Frameworks\")
+            fixup_bundle(\"\${app}\" \"\" \"$<TARGET_FILE_DIR:SDL3::SDL3>;/Library/Frameworks\")
             execute_process(COMMAND
                 codesign -s - -f --deep \"\${app}\"
             )
@@ -331,36 +298,6 @@ if(DETHRACE_INSTALL)
             DESTINATION "."
             OPTIONAL
         )
-
-        if(DETHRACE_PLATFORM_SDL_DYNAMIC)
-            if(DETHRACE_PLATFORM_SDL1)
-                get_filename_component(sdl1_lib_dir "${SDL_LIBRARY}" DIRECTORY)
-                get_filename_component(sdl1_root_dir "${SDL_LIBRARY}" PATH)
-                set(sdl1_bin_dir "${sdl1_root_dir}/bin" PATH)
-                find_file(SDL1DLL_PATH NAMES "SDL.dll" PATHS ${sdl1_lib_dir} ${sdl1_root_dir} PATH_SUFFIXES "bin" REQUIRED)
-
-                if(SDL1DLL_PATH)
-                    install(FILES "${SDL1DLL_PATH}"
-                        DESTINATION "."
-                        OPTIONAL
-                    )
-                endif()
-            endif()
-
-            if(DETHRACE_PLATFORM_SDL2)
-                install(FILES "$<TARGET_FILE:SDL2::SDL2>"
-                    DESTINATION "."
-                    OPTIONAL
-                )
-            endif()
-
-            if(DETHRACE_PLATFORM_SDL3)
-                install(FILES "$<TARGET_FILE:SDL3::SDL3>"
-                    DESTINATION "."
-                    OPTIONAL
-                )
-            endif()
-        endif()
     endif()
 endif()
 
