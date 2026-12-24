@@ -3,12 +3,27 @@
 
 #include "brender.h"
 #include "gamepad.h"
+#include "hud.h"
 #include <stdio.h>
 
 typedef enum tHarness_window_type {
     eWindow_type_software = 0,
     eWindow_type_opengl = 1,
 } tHarness_window_type;
+
+typedef struct {
+    tHudView view;
+    const br_pixelmap* messages;
+    int timer_ms;
+    int lap, laps;
+    int checkpoint, checkpoints;
+    int credits;
+    int cars_out, cars_total;
+    int pedestrians_hit, pedestrians_total;
+    int speed_mph, gear;
+    float rev_fraction;
+    int power_up_levels[3];
+} tRaceHud;
 
 // Platform implementation functions
 typedef struct tHarness_platform {
@@ -46,6 +61,8 @@ typedef struct tHarness_platform {
     // Create a window. Uses an underscore to avoid name collisions with windows.h `CreateWindow` macro
     void (*CreateWindow_)(const char* title, int nWidth, int nHeight, tHarness_window_type window_type);
     void (*Swap)(br_pixelmap* back_buffer);
+    // Optional. The data is used synchronously by the next software swap.
+    void (*SetRaceHud)(const tRaceHud* hud);
     void (*PaletteChanged)(br_colour entries[256]);
     // If this platform supports OpenGL
     void* (*GL_GetProcAddress)(const char* name);

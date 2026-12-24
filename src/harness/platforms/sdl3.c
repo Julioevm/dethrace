@@ -6,6 +6,7 @@
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/trace.h"
+#include "sdl3_hud.h"
 #include "sdl3_scancode_map.h"
 
 SDL_COMPILE_TIME_ASSERT(sdl3_platform_requires_SDL3, SDL_MAJOR_VERSION == 3);
@@ -16,6 +17,8 @@ static SDL_Texture* screen_texture;
 static SDL_Texture* scene_texture;
 static uint32_t converted_palette[256];
 static br_pixelmap* last_screen_src;
+static const tRaceHud* next_race_hud;
+static tSDL3Hud race_hud;
 
 static SDL_GLContext gl_context;
 
@@ -87,7 +90,7 @@ static void create_scene_texture(void) {
     }
 }
 
-static void present_software(br_pixelmap* buffer) {
+static void present_software(br_pixelmap* buffer, const tRaceHud* hud, bool palette_refresh) {
     int w = buffer->width;
     int h = buffer->height;
     int pitch;
@@ -114,10 +117,20 @@ static void present_software(br_pixelmap* buffer) {
         }
     }
     SDL_UnlockTexture(texture);
+    if (!palette_refresh) {
+        SDL3_HudSetFrame(renderer, &race_hud, hud, converted_palette);
+    }
     SDL_RenderClear(renderer);
-    SDL_RenderTexture(renderer, texture, NULL, NULL);
+    bool drew_hud = SDL3_HudDraw(renderer, &race_hud, &harness_game_config.hud, texture, w, h);
+    if (!drew_hud) {
+        SDL_RenderTexture(renderer, texture, NULL, NULL);
+    }
     limit_fps();
     SDL_RenderPresent(renderer);
+    if (drew_hud) {
+        // Keep the game-coordinate transform available between frames for input.
+        SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    }
     last_screen_src = buffer;
 }
 
@@ -214,6 +227,8 @@ static void SDL3_Harness_DestroyWindow(void) {
         screen_texture = NULL;
         scene_texture = NULL;
         last_screen_src = NULL;
+        next_race_hud = NULL;
+        memset(&race_hud, 0, sizeof(race_hud));
     }
     if (window != NULL) {
         SDL_DestroyWindow(window);
@@ -450,13 +465,19 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
     }
 }
 
+static void SDL3_Harness_SetRaceHud(const tRaceHud* hud) {
+    next_race_hud = hud;
+}
+
 static void SDL3_Harness_Swap(br_pixelmap* back_buffer) {
+    const tRaceHud* hud = next_race_hud;
+    next_race_hud = NULL;
     SDL3_Harness_ProcessWindowMessages();
     if (gl_context != NULL) {
         limit_fps();
         SDL_GL_SwapWindow(window);
     } else {
-        present_software(back_buffer);
+        present_software(back_buffer, hud, false);
     }
 }
 
@@ -465,7 +486,8 @@ static void SDL3_Harness_PaletteChanged(br_colour entries[256]) {
         converted_palette[i] = (0xffu << 24 | BR_RED(entries[i]) << 16 | BR_GRN(entries[i]) << 8 | BR_BLU(entries[i]));
     }
     if (last_screen_src != NULL) {
-        SDL3_Harness_Swap(last_screen_src);
+        SDL3_Harness_ProcessWindowMessages();
+        present_software(last_screen_src, NULL, true);
     }
 }
 
@@ -510,6 +532,7 @@ static int SDL3_Harness_Platform_Init(tHarness_platform* platform) {
 
     platform->CreateWindow_ = SDL3_Harness_CreateWindow;
     platform->Swap = SDL3_Harness_Swap;
+    platform->SetRaceHud = SDL3_Harness_SetRaceHud;
     platform->PaletteChanged = SDL3_Harness_PaletteChanged;
     platform->GL_GetProcAddress = SDL3_Harness_GL_GetProcAddress;
     platform->GetViewport = SDL3_Harness_GetViewport;

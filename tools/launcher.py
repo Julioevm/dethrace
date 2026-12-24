@@ -144,9 +144,9 @@ class Launcher:
         banner.create_text(548, 41, text="LAUNCHER", anchor="e", fill=SOFT, font=("Helvetica", 10, "bold"))
         tabs = ttk.Notebook(root)
         tabs.pack(fill="both", padx=24)
-        handling, controller, camera_tab, display, extras = [ttk.Frame(tabs, padding=24) for _ in range(5)]
-        for tab, title in zip((handling, controller, camera_tab, display, extras),
-                              ("Handling", "Controller", "Camera", "Display", "Extras")):
+        handling, controller, camera_tab, display, hud, extras = [ttk.Frame(tabs, padding=24) for _ in range(6)]
+        for tab, title in zip((handling, controller, camera_tab, display, hud, extras),
+                              ("Handling", "Controller", "Camera", "Display", "HUD", "Extras")):
             tabs.add(tab, text=title)
             tab.columnconfigure(0, weight=1)
 
@@ -235,6 +235,27 @@ class Launcher:
                   text="Race resolution applies to the external software view. Menus, cockpit and 3dfx "
                        "keep their original resolution. Choose Desktop to match your monitor.").grid(
             row=5, column=0, columnspan=2, sticky="w", pady=9)
+        self.hud_settings = (("Scale", "HUD scale (%)", "100", 75, 150),
+                             ("SafeArea", "Safe-area margin (%)", "3", 0, 15))
+        saved_style = self.prefs.values.get(("HUD", "Style"), "Classic")
+        hud_styles = {"Classic": "Classic", "Modern": "Modern"}
+        hud_styles[saved_style] = "Modern" if saved_style.casefold() == "modern" else "Classic"
+        self.hud_style = self.field("HUD", "Style", "Classic", hud_styles)
+        ttk.Label(hud, text="HUD style").grid(row=0, column=0, sticky="w")
+        ttk.Combobox(hud, state="readonly", values=("Classic", "Modern"), textvariable=self.hud_style,
+                     width=15).grid(row=0, column=1, sticky="e", pady=6)
+        self.hud_tuners = []
+        for i, (key, label, default, minimum, maximum) in enumerate(self.hud_settings, 1):
+            ttk.Label(hud, text=label).grid(row=i, column=0, sticky="w")
+            box = ttk.Spinbox(hud, textvariable=self.field("HUD", key, default),
+                              from_=minimum, to=maximum, width=9)
+            box.grid(row=i, column=1, sticky="e", pady=6)
+            self.hud_tuners.append(box)
+        ttk.Label(hud, foreground=SOFT, wraplength=430,
+                  text="The modern HUD uses these settings for the timer, instruments, race messages, "
+                       "and map in single-player software races.").grid(
+            row=3, column=0, columnspan=2, sticky="w", pady=12)
+        self.hud_style.trace_add("write", self.refresh)
         for i, (section, key, label, default) in enumerate(EXTRAS):
             ttk.Checkbutton(extras, text=label, variable=self.field(section, key, default)).grid(
                 row=i, column=0, sticky="w", pady=7)
@@ -274,6 +295,8 @@ class Launcher:
         self.camera_note.configure(text=note)
         for box in self.tuners:
             box.configure(state="normal" if self.modern.get() == "1" else "disabled")
+        for box in self.hud_tuners:
+            box.configure(state="normal" if self.hud_style.get() == "Modern" else "disabled")
 
     def reset_mapping(self):
         for key, _, default in ACTIONS:
@@ -313,6 +336,16 @@ class Launcher:
                             raise ValueError
                     except ValueError:
                         raise ValueError(f"{label} must be between {minimum} and 10.") from None
+                    changes[pair] = str(number)
+            for key, label, _, minimum, maximum in self.hud_settings:
+                pair = "HUD", key
+                if pair in changes:
+                    try:
+                        number = int(changes[pair])
+                        if not minimum <= number <= maximum:
+                            raise ValueError
+                    except ValueError:
+                        raise ValueError(f"{label} must be a whole number from {minimum} to {maximum}.") from None
                     changes[pair] = str(number)
             self.prefs.save(changes)
             self.prefs = Preferences(self.prefs.path)

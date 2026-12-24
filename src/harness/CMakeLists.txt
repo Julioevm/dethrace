@@ -51,6 +51,8 @@ target_sources(harness PRIVATE
     harness.c
     display.c
     include/harness/display.h
+    hud.c
+    include/harness/hud.h
     chase.c
     include/harness/chase.h
     gamepad.c
@@ -85,6 +87,8 @@ if(NOT MSVC_42_FOR_RECCMP)
     target_sources(harness PRIVATE
         platforms/sdl3.c
         platforms/sdl3_scancode_map.h
+        platforms/sdl3_hud.c
+        platforms/sdl3_hud.h
     )
     target_compile_definitions(harness PRIVATE DETHRACE_PLATFORM_SDL3)
     target_link_libraries(harness PRIVATE SDL3::SDL3)

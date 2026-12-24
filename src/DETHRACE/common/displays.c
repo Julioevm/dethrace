@@ -11,6 +11,7 @@
 #include "globvrpb.h"
 #include "grafdata.h"
 #include "graphics.h"
+#include "mainloop.h"
 #include "harness/trace.h"
 #include "netgame.h"
 #include "pd/sys.h"
@@ -440,14 +441,19 @@ void DoPSPowerupHeadups(void) {
     DoPSPowerHeadup(gCurrent_graf_data->offense_headup_y[gProgram_state.cockpit_on], gProgram_state.current_car.power_up_levels[2], "O", 4);
 }
 
-// IDA: void __usercall DoHeadups(tU32 pThe_time@<EAX>)
-// FUNCTION: CARM95 0x004c4906
-void DoHeadups(tU32 pThe_time) {
+static int HeadupReplacedByModernHud(int slot) {
+    return slot == eHeadupSlot_credits || slot == eHeadupSlot_ped_kills
+        || slot == eHeadupSlot_timer || slot == eHeadupSlot_lap_count
+        || (slot == eHeadupSlot_cars_out_count && !gQueued_wasted_massages_count);
+}
+
+static int DrawHeadups(tU32 pThe_time, int modern) {
     int i;
     int x_offset;
     int y_offset;
     tHeadup* the_headup;
     int time_factor;
+    int messages_drawn = 0;
 
     the_headup = &gHeadups[0];
     x_offset = 0;
@@ -466,7 +472,7 @@ void DoHeadups(tU32 pThe_time) {
 
     for (i = 0; i < COUNT_OF(gHeadups); i++, the_headup++) {
         if (the_headup->type != eHeadup_unused
-            && (gProgram_state.which_view == eView_forward || !the_headup->cockpit_anchored)
+            && (modern || gProgram_state.which_view == eView_forward || !the_headup->cockpit_anchored)
             && (the_headup->type == eHeadup_image
                 || the_headup->type == eHeadup_fancy
                 || (the_headup->type == eHeadup_text && the_headup->data.text_info.text[0] != '\0')
@@ -475,7 +481,10 @@ void DoHeadups(tU32 pThe_time) {
             if (the_headup->type != eHeadup_fancy && the_headup->end_time != 0 && the_headup->end_time <= pThe_time) {
                 ClearHeadup(i);
             } else {
-                if (the_headup->dimmed_background) {
+                if (modern && HeadupReplacedByModernHud(the_headup->slot_index)) {
+                    continue;
+                }
+                if (!modern && the_headup->dimmed_background) {
                     DimRectangle(
                         gBack_screen,
                         the_headup->dim_left,
@@ -486,6 +495,7 @@ void DoHeadups(tU32 pThe_time) {
                 }
                 if (the_headup->flash_period == 0
                     || Flash(the_headup->flash_period, &the_headup->last_flash, &the_headup->flash_state)) {
+                    messages_drawn = 1;
                     switch (the_headup->type) {
                     case eHeadup_text:
                         TransBrPixelmapText(
@@ -655,7 +665,29 @@ void DoHeadups(tU32 pThe_time) {
             }
         }
     }
-    DoPSPowerupHeadups();
+    if (!modern) {
+        DoPSPowerupHeadups();
+    }
+    return messages_drawn;
+}
+
+// IDA: void __usercall DoHeadups(tU32 pThe_time@<EAX>)
+// FUNCTION: CARM95 0x004c4906
+void DoHeadups(tU32 pThe_time) {
+    DrawHeadups(pThe_time, 0);
+}
+
+int DrawModernHudMessages(tU32 time, br_pixelmap* canvas) {
+    br_pixelmap* back_screen = gBack_screen;
+    int drew_messages;
+
+    BrPixelmapFill(canvas, 0);
+    // The original font routines draw through gBack_screen. Give them an
+    // equally sized, transparent target for the race notifications.
+    gBack_screen = canvas;
+    drew_messages = DrawHeadups(time, 1);
+    gBack_screen = back_screen;
+    return drew_messages;
 }
 
 // IDA: int __usercall FindAHeadupHoleWoofBarkSoundsABitRude@<EAX>(int pSlot_index@<EAX>)

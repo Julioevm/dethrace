@@ -26,6 +26,15 @@ static void check_presentation(SDL_Renderer* renderer, int width, int height) {
     assert(presentation == SDL_LOGICAL_PRESENTATION_LETTERBOX);
 }
 
+static bool panel_visible(SDL_Renderer* renderer) {
+    SDL_Surface* surface = SDL_RenderReadPixels(renderer, NULL);
+    Uint8 r, g, b, a;
+    assert(surface);
+    assert(SDL_ReadSurfacePixel(surface, 635, 22, &r, &g, &b, &a));
+    SDL_DestroySurface(surface);
+    return r == 255 && g == 146 && b == 61;
+}
+
 static void push_key(SDL_WindowID window_id, Uint32 type, SDL_Scancode scancode, SDL_Keycode key, SDL_Keymod mod) {
     SDL_Event event = { 0 };
     event.key.type = type;
@@ -69,6 +78,19 @@ int main(void) {
     check_presentation(renderer, 320, 200);
     platform.Swap(&scene);
     check_presentation(renderer, 1280, 720);
+    assert(!panel_visible(renderer));
+    tRaceHud hud = { 0 };
+    hud.timer_ms = 27000;
+    harness_game_config.hud.scale = HUD_DEFAULT_SCALE;
+    harness_game_config.hud.safe_area = HUD_DEFAULT_SAFE_AREA;
+    platform.SetRaceHud(&hud);
+    platform.Swap(&scene);
+    check_presentation(renderer, 1280, 720);
+    assert(panel_visible(renderer));
+    platform.PaletteChanged(palette);
+    assert(panel_visible(renderer));
+    platform.Swap(&scene);
+    assert(!panel_visible(renderer));
     platform.Swap(&classic);
     check_presentation(renderer, 320, 200);
 

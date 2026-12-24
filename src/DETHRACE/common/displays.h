@@ -67,6 +67,8 @@ void DoPSPowerupHeadups(void);
 
 void DoHeadups(tU32 pThe_time);
 
+int DrawModernHudMessages(tU32 time, br_pixelmap* canvas);
+
 int FindAHeadupHoleWoofBarkSoundsABitRude(int pSlot_index);
 
 int DRTextWidth(tDR_font* pFont, char* pText);

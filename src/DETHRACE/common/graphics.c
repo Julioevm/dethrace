@@ -11,6 +11,7 @@
 #include "flicplay.h"
 #include "globvars.h"
 #include "globvrbm.h"
+#include "globvrkm.h"
 #include "globvrpb.h"
 #include "grafdata.h"
 #include "harness/hooks.h"
@@ -32,6 +33,7 @@
 #include "replay.h"
 #include "sound.h"
 #include "spark.h"
+#include "structur.h"
 #include "trig.h"
 #include "utility.h"
 #include "world.h"
@@ -1923,6 +1925,49 @@ static void RaceHud(int composite) {
         hud_snapshot, composite);
 }
 
+static br_pixelmap* hud_messages;
+
+static int ModernRaceHud(void) {
+    if (!harness_game_config.hud.modern || !gHarness_platform.SetRaceHud
+        || harness_game_config.opengl_3dfx_mode || gBack_screen->type != BR_PMT_INDEX_8
+        || gNet_mode != eNet_mode_none || gAction_replay_mode) {
+        return 0;
+    }
+    if (gMap_mode) {
+        return 1;
+    }
+    if (hud_messages && (hud_messages->width != gBack_screen->width || hud_messages->height != gBack_screen->height)) {
+        BrPixelmapFree(hud_messages);
+        hud_messages = NULL;
+    }
+    if (!hud_messages) {
+        hud_messages = BrPixelmapAllocate(BR_PMT_INDEX_8, gBack_screen->width, gBack_screen->height, NULL, 0);
+    }
+    return hud_messages != NULL;
+}
+
+static void GetRaceHud(tRaceHud* hud, int cockpit_on) {
+    const tCar_spec* car = &gProgram_state.current_car;
+    const tCar_spec* viewed_car = gCar_to_view ? gCar_to_view : car;
+    hud->view = gMap_mode ? eHudMap : cockpit_on ? eHudCockpit : eHudChase;
+    hud->timer_ms = gTimer;
+    hud->lap = gLap;
+    hud->laps = gTotal_laps;
+    hud->checkpoint = gCheckpoint;
+    hud->checkpoints = gCheckpoint_count;
+    hud->credits = gProgram_state.credits_earned - gProgram_state.credits_lost;
+    hud->cars_total = GetCarCount(eVehicle_opponent);
+    hud->cars_out = hud->cars_total - NumberOfOpponentsLeft();
+    hud->pedestrians_hit = gProgram_state.peds_killed;
+    hud->pedestrians_total = gPedestrians_on ? gTotal_peds : 0;
+    hud->speed_mph = (int)MAX(0., viewed_car->speedo_speed * WORLD_SCALE / 1600.0 * 3600000.0);
+    hud->gear = viewed_car->gear;
+    hud->rev_fraction = viewed_car->red_line > 0 ? viewed_car->revs / viewed_car->red_line : 0.f;
+    hud->power_up_levels[0] = car->power_up_levels[0];
+    hud->power_up_levels[1] = car->power_up_levels[1];
+    hud->power_up_levels[2] = car->power_up_levels[2];
+}
+
 // IDA: void __usercall RenderAFrame(int pDepth_mask_on@<EAX>)
 // FUNCTION: CARM95 0x004b59ce
 void RenderAFrame(int pDepth_mask_on) {
@@ -1931,6 +1976,8 @@ void RenderAFrame(int pDepth_mask_on) {
     br_camera* camera = gCamera->type_data;
     br_scalar original_aspect = camera->aspect;
     int use_scene = UseRaceScene();
+    int modern_hud = ModernRaceHud();
+    tRaceHud hud = { 0 };
     int cat;
     int i;
     int car_count;
@@ -2249,19 +2296,29 @@ void RenderAFrame(int pDepth_mask_on) {
             }
         }
 #endif
-        DimAFewBits();
+        if (!modern_hud) {
+            DimAFewBits();
+        }
         DoDamageScreen(the_time);
         if (!gAction_replay_mode || gAR_fudge_headups) {
             DoPratcam(the_time);
-            DoHeadups(the_time);
+            if (modern_hud) {
+                if (DrawModernHudMessages(the_time, hud_messages)) {
+                    hud.messages = hud_messages;
+                }
+            } else {
+                DoHeadups(the_time);
+            }
         }
-        DoInstruments(the_time);
+        if (!modern_hud || cockpit_on) {
+            DoInstruments(the_time);
+        }
         DoSteeringWheel(the_time);
         if (!gAction_replay_mode || gAR_fudge_headups) {
             DrawPowerups(the_time);
         }
     } else {
-        if (gNet_mode == eNet_mode_none) {
+        if (!modern_hud && gNet_mode == eNet_mode_none) {
             GetTimerString(the_text, 0);
             map_timer_width = DRTextWidth(&gFonts[kFont_BLUEHEAD], the_text);
             map_timer_x = gCurrent_graf_data->map_timer_text_x - map_timer_width;
@@ -2361,11 +2418,18 @@ void RenderAFrame(int pDepth_mask_on) {
     }
     gRender_screen->pixels = old_pixels;
     if (!gPalette_fade_time || GetRaceTime() > gPalette_fade_time + 500) {
+        if (modern_hud) {
+            GetRaceHud(&hud, cockpit_on);
+            gHarness_platform.SetRaceHud(&hud);
+        }
         if (use_scene) {
             RaceHud(1);
             gHarness_platform.Swap(race_scene);
         } else {
             PDScreenBufferSwap(0);
+        }
+        if (modern_hud) {
+            gHarness_platform.SetRaceHud(NULL);
         }
     }
     if (gAction_replay_mode) {

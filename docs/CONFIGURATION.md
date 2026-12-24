@@ -71,6 +71,11 @@ Monitor = 1
 Resolution = Classic
 VSync = 1
 
+[HUD]
+Style = Classic
+Scale = 100
+SafeArea = 3
+
 [Camera]
 LookAhead = Normal
 Stabilize = 1
@@ -117,6 +122,18 @@ AdapterName = ""
 The experimental resolution override renders the external software view at the chosen dimensions and widens the horizontal view while preserving vertical framing. HUD graphics stay centred at their original proportions. Menus, cockpit, map, reduced-size views and 3dfx keep their original render sizes. The **High resolution** option in Extras still controls the classic graphics mode.
 
 Supported custom sizes are landscape, 640×480 through 5120×2160, with width divisible by four. Unsupported sizes fall back to Classic. Higher resolutions add CPU and memory cost. Try 1280x720 first if performance drops.
+
+## HUD and accessibility
+
+Open the launcher's **HUD** tab to select Classic or Modern. Modern adds a high-contrast race timer, lap and checkpoint panel, and digital driving instruments. Race messages use the game's existing localized text and artwork. In cockpit view, the camera image and its working gauges sit below the status and message area. The existing map key opens the race map with the same timer and separately sized map view.
+
+| HUD key | Default | Effect |
+| --- | --- | --- |
+| `Style` | `Classic` | Set to `Modern` for single-player races using the software renderer. Multiplayer, replays, and OpenGL/3dfx use the Classic HUD. |
+| `Scale` | `100` | Enter a percentage from 75 to 150 for labels, driving instruments, the timer, messages, and the map. The layout fits the available space on smaller displays. |
+| `SafeArea` | `3` | Inset the modern HUD and map by a percentage of the display area, from 0 to 15. |
+
+These preferences are independent of race resolution, handling, and chase-camera settings. For cockpit driving, the original gauges remain part of the cockpit view.
 
 ## Chase camera
 

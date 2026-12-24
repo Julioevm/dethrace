@@ -31,6 +31,12 @@ class LauncherTest(unittest.TestCase):
         app = Launcher(root, Preferences(self.path), binary)
         root.update()
         self.assertEqual(app.fields["General", "ChaseCamera"].get(), "Classic")
+        self.assertEqual(app.hud_style.get(), "Classic")
+        self.assertTrue(all(box.instate(["disabled"]) for box in app.hud_tuners))
+        app.hud_style.set("Modern")
+        self.assertTrue(all(box.instate(["!disabled"]) for box in app.hud_tuners))
+        app.fields["HUD", "Scale"].set("125")
+        app.fields["HUD", "SafeArea"].set("6")
         orbit = app.camera_options["Orbit"]
         self.assertTrue(orbit.instate(["disabled"]))
         app.fields["General", "ChaseCamera"].set("Cinematic")
@@ -63,6 +69,7 @@ class LauncherTest(unittest.TestCase):
             ("General", "Windowed"): "1", ("General", "FPSLimit"): "144",
             ("Display", "VSync"): "0", ("Display", "Monitor"): "2",
             ("Display", "Resolution"): "Desktop",
+            ("HUD", "Style"): "Modern", ("HUD", "Scale"): "125", ("HUD", "SafeArea"): "6",
             ("Camera", "LookAhead"): "High", ("Camera", "FixedFOV"): "1",
             ("Controller", "Horn"): "North", ("Sound", "Enabled"): "0",
         })

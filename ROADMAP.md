@@ -27,10 +27,12 @@ Keep the original experience available. Each enhancement should have a launcher 
 - [x] Build and package the game with SDL 3 as the sole windowing and input backend.
 - [ ] Playtest windowed and borderless modes, OpenGL/3dfx, and controller hotplug on supported platforms.
 
-## 4. HUD and accessibility
+## 4. HUD and accessibility · Implemented, awaiting playtesting
 
-- [ ] Offer a modern HUD alongside the original. Add scale and safe-area settings for text, instruments, timer and map.
+- [x] Offer a modern HUD alongside the original. Add scale and safe-area settings for text, instruments, timer and map.
 - [ ] Check readability at 720p, 1080p and 4K. Verify that cockpit instruments and race messages never overlap.
+
+Automated layout checks cover all three resolutions. The Linux demo smoke test covers chase, cockpit and map views.
 
 ## 5. Controller support
 

@@ -3,6 +3,7 @@
 #include "chase.h"
 #include "display.h"
 #include "gamepad.h"
+#include "hud.h"
 
 #define MAX_PATH 1024
 
@@ -64,6 +65,7 @@ typedef struct tHarness_game_config {
     float volume_multiplier;
     int start_full_screen;
     tDisplayOptions display;
+    tHudOptions hud;
     int gore_check;
     int sound_options;
 

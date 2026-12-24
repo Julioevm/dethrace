@@ -126,6 +126,10 @@ endif()
 
 if(BUILD_TESTS AND NOT MSVC_42_FOR_RECCMP)
     enable_testing()
+    add_executable(dethrace_hud_test tests/hud.c)
+    target_link_libraries(dethrace_hud_test PRIVATE harness)
+    add_test(NAME dethrace_hud COMMAND dethrace_hud_test)
+
     add_executable(dethrace_sdl3_test tests/sdl3.c)
     target_link_libraries(dethrace_sdl3_test PRIVATE harness BRender::DDI SDL3::SDL3)
     if(WIN32)
