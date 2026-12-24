@@ -4957,6 +4957,33 @@ void CheckDisablePlingMaterials(tCar_spec* pCar) {
     }
 }
 
+static tChaseState chase_state;
+static int chase_fov_offset;
+
+// Remove only the previous frame's contribution so manual FOV changes survive.
+static void ClearChaseFov(void) {
+    if (chase_fov_offset) {
+        br_camera* camera = gCamera_list[1]->type_data;
+        camera->field_of_view -= chase_fov_offset;
+        chase_fov_offset = 0;
+    }
+}
+
+static void ApplyChaseCamera(tCar_spec* car, br_vector3* direction, tU32 elapsed, int manual) {
+    br_camera* camera = gCamera->type_data;
+    float speed_mps = car->speed * WORLD_SCALE * 1000.f;
+    float yaw = atan2f(direction->v[0], direction->v[2]);
+
+    ChaseUpdate(&chase_state, harness_game_config.chase_preset, yaw, speed_mps, elapsed * 0.001f, manual);
+    direction->v[0] = sinf(chase_state.yaw);
+    direction->v[2] = cosf(chase_state.yaw);
+    chase_fov_offset = BrDegreeToAngle(chase_state.extra_degrees);
+    if (camera->field_of_view + chase_fov_offset > 0x78e3) {
+        chase_fov_offset = 0x78e3 - camera->field_of_view;
+    }
+    camera->field_of_view += chase_fov_offset;
+}
+
 // IDA: void __usercall PositionExternalCamera(tCar_spec *c@<EAX>, tU32 pTime@<EDX>)
 // FUNCTION: CARM95 0x0048754a
 void PositionExternalCamera(tCar_spec* c, tU32 pTime) {
@@ -4965,6 +4992,11 @@ void PositionExternalCamera(tCar_spec* c, tU32 pTime) {
     br_camera* camera_ptr;
 
     camera_ptr = (br_camera*)gCamera->type_data;
+    ClearChaseFov();
+    if (gProgram_state.cockpit_on || gAction_replay_mode || gCar_to_view != &gProgram_state.current_car
+        || gCountdown || gCamera_reset || gCamera_frozen) {
+        chase_state.initialized = 0;
+    }
     CheckCameraHither();
     AmIGettingBoredWatchingCameraSpin();
     if ((!gAction_replay_mode || gAction_replay_camera_mode == eAction_replay_standard) && old_camera_mode != -1) {
@@ -5476,11 +5508,18 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
                 gCamera_sign = 0;
             }
             SwingCamera(c, m1, m2, &vn, pTime);
+            // Keep the original direction for SwingCamera's next frame.
+            BrVector3Copy(&gView_direction, &vn);
+            if (harness_game_config.chase_preset != eChaseClassic && !gAction_replay_mode
+                && c == &gProgram_state.current_car && !gCountdown && !gCamera_frozen
+                && gCamera == gCamera_list[1]) {
+                ApplyChaseCamera(c, &vn, pTime, manual_swing);
+            }
             BrVector3Scale(&tv, &vn, dist);
             BrVector3Sub((br_vector3*)m2->m[3], &c->pos, &tv);
-            BrVector3Copy(&gView_direction, &vn);
         }
         if (gCamera_mode == 1) {
+            chase_state.initialized = 0;
             if (manual_swing || manual_zoom) {
                 BrVector3Copy(&old_camera_pos, &gCamera_pos_before_collide);
             }
@@ -5951,6 +5990,8 @@ void InitialiseExternalCamera(void) {
     br_vector3 r;
     br_angle yaw;
 
+    chase_state.initialized = 0;
+    ClearChaseFov();
     c = gCar_to_view;
     if (!gProgram_state.racing) {
         c = &gProgram_state.current_car;

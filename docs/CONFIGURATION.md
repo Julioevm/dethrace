@@ -18,11 +18,13 @@ Run the copy of `launcher.py` next to the executable with Python 3.8 or later an
 
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
-- **Extras** groups display, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
+- **Extras** groups camera, display, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
 
 ## Example dethrace.ini file
 ```ini
 [General]
+ChaseCamera = Classic
+
 ; Enable original CD check
 CdCheck = 0
 
@@ -88,6 +90,18 @@ VolumeMultiplier = 1
 [Network]
 AdapterName = ""
 ```
+
+## Chase camera
+
+Select **Extras → Chase camera** or set `ChaseCamera` in `[General]`. The setting applies to your external driving view with either handling preset. Cockpit, replay and opponent views keep their original camera behavior.
+
+| Preset | Rotation | Extra field of view at speed |
+| --- | --- | --- |
+| Classic (default) | Original | None |
+| Modern | Quick spring response | Up to 6° |
+| Cinematic | Slower spring response | Up to 10° |
+
+The view starts widening at 8 m/s and reaches its maximum target at 40 m/s. Manual camera rotation bypasses the spring. These initial settings still need in-game playtesting.
 
 ## Modern handling
 

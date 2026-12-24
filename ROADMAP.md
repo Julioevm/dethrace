@@ -1,0 +1,45 @@
+# Dethrace modernization roadmap
+
+Keep the original experience available. Each enhancement should have a launcher setting, a documented INI key and a safe default for existing players. Camera, display and controller preferences should work independently wherever possible.
+
+## 1. Handling and launcher · Implemented, awaiting playtesting
+
+- [x] Offer Classic and Modern single-player handling with adjustable steering and self-centring.
+- [x] Save settings and map driving inputs for SDL2 and SDL3.
+- [ ] Check keyboard and physical controller response at 30, 60 and 120 fps, including disconnects and reconnects.
+
+## 2. Chase camera · In progress
+
+- [x] Add Classic, Modern and Cinematic presets, spring-smoothed rotation and a gradual speed-based field of view.
+- [ ] Test corners, reversing, jumps, walls, recovery and replay transitions on the same route at multiple frame rates. Tune the presets from those runs.
+- [ ] Add adjustable corner look-ahead and reduce vertical shake over bumps. Keep the car visible during slides.
+- [ ] Add right-stick orbit and delayed automatic centring. Resolve conflicts when the right stick controls steering. Offer a fixed field of view for motion sensitivity.
+
+## 3. Display and frame pacing
+
+- [ ] Add borderless fullscreen, display selection and frame limits. Compare frame times and input latency at 60, 120 and 144 Hz.
+- [ ] Support native resolutions and widescreen projection. Verify 4:3, 16:9 and 21:9 with matching vertical framing, circular wheels and unstretched menus.
+
+## 4. HUD and accessibility
+
+- [ ] Offer a modern HUD alongside the original. Add scale and safe-area settings for text, instruments, timer and map.
+- [ ] Check readability at 720p, 1080p and 4K. Verify that cockpit instruments and race messages never overlap.
+
+## 5. Controller support
+
+- [ ] Navigate menus, pause, confirm and go back using a controller. Show prompts for the active device and retain keyboard fallback.
+- [ ] Add adjustable vibration for impacts, terrain and traction loss. Stop feedback on pause, focus loss and disconnect.
+
+## 6. Vehicle physics
+
+- [ ] Prototype suspension damping and collision response as separate single-player options. Compare landings, curb strikes and head-on impacts against Classic.
+- [ ] Check repeatability across frame rates and preserve multiplayer physics and existing saves.
+
+## 7. Graphics
+
+- [ ] Prototype dynamic vehicle shadows and lighting with quality settings and a fallback for unsupported renderers.
+- [ ] Compare busy scenes on representative hardware. Check visibility in tunnels, replay rendering and frame times before enabling any new default.
+
+## Release checks
+
+For each milestone, test a clean profile and an existing INI, verify that disabling the feature restores the original behavior, and document platform limitations. Record automated results separately from in-game playtests.

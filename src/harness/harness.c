@@ -274,6 +274,7 @@ int Harness_Init(int* argc, char* argv[]) {
     // disabled by default for now until we are happy it doesn't cause other issues
     harness_game_config.physics_per_frame = 0;
     harness_game_config.modern_handling = 0;
+    harness_game_config.chase_preset = eChaseClassic;
     GamepadDefaults(&harness_game_config.bindings);
     harness_game_config.steering_sensitivity = 1.f;
     harness_game_config.self_centring_speed = 1.f;
@@ -521,6 +522,9 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
         gGraf_spec_index = (value[0] == '1');
     } else if (MATCH("General", "PhysicsPerFrame")) {
         harness_game_config.physics_per_frame = (value[0] == '1');
+    } else if (MATCH("General", "ChaseCamera")) {
+        harness_game_config.chase_preset = strcmp(value, "Modern") == 0 ? eChaseModern
+            : strcmp(value, "Cinematic") == 0 ? eChaseCinematic : eChaseClassic;
     } else if (MATCH("General", "ModernHandling")) {
         harness_game_config.modern_handling = (value[0] == '1');
     } else if (MATCH("General", "SteeringSensitivity")) {

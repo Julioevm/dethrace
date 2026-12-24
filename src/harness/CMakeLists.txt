@@ -49,6 +49,8 @@ target_sources(harness PRIVATE
     ascii_tables.h
     harness_trace.c
     harness.c
+    chase.c
+    include/harness/chase.h
     gamepad.c
     include/harness/gamepad.h
     harness.h

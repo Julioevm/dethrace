@@ -30,6 +30,8 @@ class LauncherTest(unittest.TestCase):
         binary.touch()
         app = Launcher(root, Preferences(self.path), binary)
         root.update()
+        self.assertEqual(app.fields["General", "ChaseCamera"].get(), "Classic")
+        app.fields["General", "ChaseCamera"].set("Cinematic")
         app.modern.set("1")
         app.choices["Steer"][0].set("Right stick")
         app.choices["Horn"][0].set("A / Cross")
@@ -44,5 +46,6 @@ class LauncherTest(unittest.TestCase):
         popen.assert_called_once_with([str(binary)], cwd=binary.parent)
         self.assertEqual(Preferences(self.path).values, {
             ("General", "ModernHandling"): "1", ("General", "SteeringSensitivity"): "1.25",
+            ("General", "ChaseCamera"): "Cinematic",
             ("Controller", "Horn"): "North", ("Sound", "Enabled"): "0",
         })

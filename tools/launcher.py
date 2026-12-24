@@ -184,7 +184,11 @@ class Launcher:
         ttk.Button(controller, text="Reset mapping", command=self.reset_mapping).grid(
             row=7, column=1, sticky="e", pady=(12, 0))
         ttk.Label(controller, text="Keyboard stays active.", foreground=SOFT).grid(row=7, column=0, sticky="w")
-        for i, (section, key, label, default) in enumerate(EXTRAS):
+        ttk.Label(extras, text="Chase camera").grid(row=0, column=0, sticky="w")
+        camera = self.field("General", "ChaseCamera", "Classic")
+        ttk.Combobox(extras, state="readonly", values=("Classic", "Modern", "Cinematic"),
+                     textvariable=camera, width=15).grid(row=0, column=1, sticky="e")
+        for i, (section, key, label, default) in enumerate(EXTRAS, 1):
             ttk.Checkbutton(extras, text=label, variable=self.field(section, key, default)).grid(
                 row=i, column=0, sticky="w", pady=7)
         self.modern.trace_add("write", self.refresh)
