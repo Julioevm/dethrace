@@ -19,7 +19,8 @@ Run the copy of `launcher.py` next to the executable with Python 3.8 or later an
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
 - **Camera** selects the chase preset and adjusts follow behavior.
-- **Extras** groups display, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
+- **Display** sets the window mode, monitor, external race resolution, frame limit and vertical sync.
+- **Extras** groups legacy graphics, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
 
 ## Example dethrace.ini file
 ```ini
@@ -65,6 +66,11 @@ ModernHandling = 0
 SteeringSensitivity = 1.0
 SelfCentringSpeed = 1.0
 
+[Display]
+Monitor = 1
+Resolution = Classic
+VSync = 1
+
 [Camera]
 LookAhead = Normal
 Stabilize = 1
@@ -97,6 +103,20 @@ VolumeMultiplier = 1
 [Network]
 AdapterName = ""
 ```
+
+## Display
+
+In SDL2 and SDL3, **Borderless fullscreen** uses the desktop mode. Switch between windowed and fullscreen with Alt+Enter. The launcher stores window mode and frame limit in the existing `[General]` keys, `Windowed` and `FPSLimit`. Set the frame limit to 0 for unlimited rendering. VSync can still limit presentation to the monitor refresh rate.
+
+| Display key | Default | Effect |
+| --- | --- | --- |
+| `Monitor` | `1` | Choose a display by SDL order, starting at 1. Unavailable numbers fall back to the first display. Window placement depends on the desktop environment. |
+| `Resolution` | `Classic` | Choose Desktop to match SDL display bounds, or a size such as 1920x1080 or 3440x1440. |
+| `VSync` | `1` | Request synchronized presentation. Set to 0 to allow tearing and remove the refresh-rate cap. |
+
+The experimental resolution override renders the external software view at the chosen dimensions and widens the horizontal view while preserving vertical framing. HUD graphics stay centred at their original proportions. Menus, cockpit, map, reduced-size views and 3dfx keep their original render sizes. The **High resolution** option in Extras still controls the classic graphics mode.
+
+Supported custom sizes are landscape, 640×480 through 5120×2160, with width divisible by four. Unsupported sizes fall back to Classic. Higher resolutions add CPU and memory cost. Try 1280x720 first if performance drops.
 
 ## Chase camera
 

@@ -1,0 +1,72 @@
+#include "harness/display.h"
+#include <stdio.h>
+#include <string.h>
+
+void DisplayResolution(tDisplayOptions* options, const char* value) {
+    int w, h;
+    char extra;
+    options->desktop = strcmp(value, "Desktop") == 0;
+    options->width = options->height = 0;
+    if (sscanf(value, "%4dx%4d%c", &w, &h, &extra) == 2 &&
+        w >= 640 && w <= 5120 && h >= 480 && h <= 2160 && w >= h && w % 4 == 0) {
+        options->width = w;
+        options->height = h;
+    }
+}
+
+void DisplaySize(tDisplayOptions* options, int desktop_width, int desktop_height) {
+    if (options->desktop && desktop_width >= 640 && desktop_width <= 5120 &&
+        desktop_height >= 480 && desktop_height <= 2160 && desktop_width >= desktop_height) {
+        options->width = desktop_width & ~3;
+        options->height = desktop_height;
+    }
+}
+
+// Use absolute deadlines so fractional milliseconds survive across frames.
+// After a missed interval restart the clock instead of presenting a burst.
+double FrameWait(double* deadline, double now, double fps) {
+    double period;
+    double wait;
+    if (fps <= 0.) {
+        *deadline = 0.;
+        return 0.;
+    }
+    period = 1. / fps;
+    if (*deadline == 0. || now >= *deadline + period) {
+        *deadline = now;
+    }
+    wait = *deadline - now;
+    *deadline += period;
+    return wait > 0. ? wait : 0.;
+}
+
+void DisplayHud(unsigned char* scene, int width, int height, int pitch,
+    unsigned char* hud, int w, int h, int stride, unsigned char* snapshot, int composite) {
+    int scaled_w = height * w / h;
+    int scaled_h = height;
+    int left, top, x, y;
+    if (scaled_w > width) {
+        scaled_w = width;
+        scaled_h = width * h / w;
+    }
+    left = (width - scaled_w) / 2;
+    top = (height - scaled_h) / 2;
+    for (y = 0; y < h; ++y) {
+        int y0 = top + y * scaled_h / h;
+        int y1 = top + (y + 1) * scaled_h / h;
+        for (x = 0; x < w; ++x) {
+            int x0 = left + x * scaled_w / w;
+            int x1 = left + (x + 1) * scaled_w / w;
+            if (!composite) {
+                hud[x] = snapshot[x] = scene[((y0 + y1) / 2) * pitch + (x0 + x1) / 2];
+            } else if (snapshot[x] != hud[x]) {
+                int row;
+                for (row = y0; row < y1; ++row) {
+                    memset(scene + row * pitch + x0, hud[x], x1 - x0);
+                }
+            }
+        }
+        hud += stride;
+        snapshot += w;
+    }
+}

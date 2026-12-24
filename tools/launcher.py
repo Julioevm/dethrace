@@ -11,7 +11,6 @@ from tkinter import filedialog, messagebox, ttk
 
 # Section, key, label and default. Add boolean game features here.
 EXTRAS = [
-    ("General", "Windowed", "Windowed mode", "0"),
     ("General", "Hires", "High resolution (640 × 480)", "0"),
     ("General", "Emulate3DFX", "3dfx rendering (requires assets)", "0"),
     ("General", "PhysicsPerFrame", "Physics every frame (Classic)", "0"),
@@ -126,8 +125,8 @@ class Launcher:
         style.theme_use("clam")
         style.configure(".", background=PANEL, foreground=INK, font=("Helvetica", 11))
         style.configure("TNotebook", background=BG, borderwidth=0)
-        style.configure("TNotebook.Tab", padding=(20, 10))
-        style.map("TNotebook.Tab", padding=[("selected", (20, 10))], background=[("selected", ACCENT)], foreground=[("selected", BG)])
+        style.configure("TNotebook.Tab", padding=(12, 10))
+        style.map("TNotebook.Tab", padding=[("selected", (12, 10))], background=[("selected", ACCENT)], foreground=[("selected", BG)])
         style.configure("TButton", padding=(14, 8), borderwidth=0, background="#353e4b")
         style.map("TButton", background=[("active", "#465369")])
         style.configure("Play.TButton", background=ACCENT, foreground=BG, font=("Helvetica", 11, "bold"))
@@ -145,8 +144,9 @@ class Launcher:
         banner.create_text(548, 41, text="LAUNCHER", anchor="e", fill=SOFT, font=("Helvetica", 10, "bold"))
         tabs = ttk.Notebook(root)
         tabs.pack(fill="both", padx=24)
-        handling, controller, camera_tab, extras = [ttk.Frame(tabs, padding=24) for _ in range(4)]
-        for tab, title in zip((handling, controller, camera_tab, extras), ("Handling", "Controller", "Camera", "Extras")):
+        handling, controller, camera_tab, display, extras = [ttk.Frame(tabs, padding=24) for _ in range(5)]
+        for tab, title in zip((handling, controller, camera_tab, display, extras),
+                              ("Handling", "Controller", "Camera", "Display", "Extras")):
             tabs.add(tab, text=title)
             tab.columnconfigure(0, weight=1)
 
@@ -208,6 +208,33 @@ class Launcher:
         self.camera_note.grid(row=5, column=0, columnspan=2, sticky="w", pady=12)
         self.camera.trace_add("write", self.refresh)
         self.choices["Steer"][0].trace_add("write", self.refresh)
+        self.display_choices = {
+            ("General", "Windowed"): {"0": "Borderless fullscreen", "1": "Windowed"},
+            ("General", "FPSLimit"): {"0": "Unlimited", **{str(n): f"{n} fps" for n in (30, 60, 75, 90, 120, 144, 165, 240)}},
+        }
+        for i, (label, section, key, default, values) in enumerate([
+            ("Window mode", "General", "Windowed", "0", None),
+            ("Monitor", "Display", "Monitor", "1", tuple(map(str, range(1, 9)))),
+            ("Race resolution", "Display", "Resolution", "Classic",
+             ("Classic", "Desktop", "1024x768", "1280x720", "1920x1080", "2560x1080",
+              "2560x1440", "3440x1440", "3840x2160")),
+            ("Frame limit", "General", "FPSLimit", "60", None),
+        ]):
+            options = self.display_choices.get((section, key))
+            if options:
+                raw = self.prefs.values.get((section, key), default)
+                if key == "FPSLimit" and raw.isdecimal():
+                    options.setdefault(raw, f"{raw} fps")
+                values = list(options.values())
+            ttk.Label(display, text=label).grid(row=i, column=0, sticky="w")
+            ttk.Combobox(display, state="readonly", textvariable=self.field(section, key, default, options),
+                         values=values, width=21).grid(row=i, column=1, sticky="e", pady=6)
+        ttk.Checkbutton(display, text="Vertical sync", variable=self.field("Display", "VSync", "1")).grid(
+            row=4, column=0, sticky="w", pady=10)
+        ttk.Label(display, foreground=SOFT, wraplength=430,
+                  text="Race resolution applies to the external software view. Menus, cockpit and 3dfx "
+                       "keep their original resolution. Choose Desktop to match your monitor.").grid(
+            row=5, column=0, columnspan=2, sticky="w", pady=9)
         for i, (section, key, label, default) in enumerate(EXTRAS):
             ttk.Checkbutton(extras, text=label, variable=self.field(section, key, default)).grid(
                 row=i, column=0, sticky="w", pady=7)
@@ -263,6 +290,8 @@ class Launcher:
                 section, key = pair
                 if section == "Controller":
                     value = next(k for k, v in self.choices[key][1].items() if v == value)
+                elif pair in self.display_choices:
+                    value = next(k for k, v in self.display_choices[pair].items() if v == value)
                 changes[pair] = value
             if any(section == "Controller" for section, _ in changes):
                 assigned = {}

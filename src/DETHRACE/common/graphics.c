@@ -14,6 +14,7 @@
 #include "globvrpb.h"
 #include "grafdata.h"
 #include "harness/hooks.h"
+#include "harness/config.h"
 #include "harness/os.h"
 #include "harness/trace.h"
 #include "init.h"
@@ -1888,9 +1889,48 @@ int ConditionallyFillWithSky(br_pixelmap* pPixelmap) {
     }
 }
 
+// Keep legacy coordinates for menus and instruments. Only the external
+// software scene uses these larger colour and depth buffers.
+static br_pixelmap* race_scene;
+static br_pixelmap* race_depth;
+static tU8 hud_snapshot[640 * 480];
+
+static int UseRaceScene(void) {
+    tDisplayOptions* options = &harness_game_config.display;
+    if (!options->scene_enabled || gProgram_state.cockpit_on || gMap_mode || gRender_indent
+        || gBack_screen->type != BR_PMT_INDEX_8 || gBack_screen->width > 640 || gBack_screen->height > 480) {
+        return 0;
+    }
+    if (!race_scene) {
+        race_scene = BrPixelmapAllocate(BR_PMT_INDEX_8, options->width, options->height, NULL, 0);
+        if (race_scene) {
+            race_depth = BrPixelmapMatch(race_scene, BR_PMMATCH_DEPTH_16);
+        }
+        if (!race_scene || !race_depth) {
+            options->scene_enabled = 0;
+            return 0;
+        }
+        race_scene->origin_x = race_scene->width / 2;
+        race_scene->origin_y = race_scene->height / 2;
+        race_depth->origin_x = race_depth->origin_y = 0;
+    }
+    return race_scene->width == options->width && race_scene->height == options->height;
+}
+
+static void RaceHud(int composite) {
+    DisplayHud(race_scene->pixels, race_scene->width, race_scene->height, race_scene->row_bytes,
+        gBack_screen->pixels, gBack_screen->width, gBack_screen->height, gBack_screen->row_bytes,
+        hud_snapshot, composite);
+}
+
 // IDA: void __usercall RenderAFrame(int pDepth_mask_on@<EAX>)
 // FUNCTION: CARM95 0x004b59ce
 void RenderAFrame(int pDepth_mask_on) {
+    br_pixelmap* original_screen = gRender_screen;
+    br_pixelmap* original_depth = gDepth_buffer;
+    br_camera* camera = gCamera->type_data;
+    br_scalar original_aspect = camera->aspect;
+    int use_scene = UseRaceScene();
     int cat;
     int i;
     int car_count;
@@ -2013,6 +2053,11 @@ void RenderAFrame(int pDepth_mask_on) {
     }
     gRender_screen->pixels = (char*)gRender_screen->pixels + x_shift + y_shift * gRender_screen->row_bytes;
     CalculateConcussion(the_time);
+    if (use_scene) {
+        gRender_screen = race_scene;
+        gDepth_buffer = race_depth;
+        camera->aspect = (br_scalar)race_scene->width / race_scene->height;
+    }
     BrPixelmapRectangleFill(gDepth_buffer, 0, 0, gRender_screen->width, gRender_screen->height, 0xFFFFFFFF);
     if (gRender_indent && !gMap_mode) {
         BrPixelmapRectangleFill(
@@ -2048,7 +2093,7 @@ void RenderAFrame(int pDepth_mask_on) {
     DoSpecialCameraEffect(gCamera, &gCamera_to_world);
 
 #ifdef DETHRACE_3DFX_PATCH
-    if (!ConditionallyFillWithSky(gRender_screen->width == gBack_screen->width ? gBack_screen : gRender_screen)
+    if (!ConditionallyFillWithSky(!use_scene && gRender_screen->width == gBack_screen->width ? gBack_screen : gRender_screen)
 #else
     if (!ConditionallyFillWithSky(gRender_screen)
 #endif
@@ -2098,6 +2143,12 @@ void RenderAFrame(int pDepth_mask_on) {
     PDLockRealBackScreen(1);
 #endif
 
+    if (use_scene) {
+        camera->aspect = original_aspect;
+        gRender_screen = original_screen;
+        gDepth_buffer = original_depth;
+        RaceHud(0);
+    }
     gCamera->t.t.mat = old_camera_matrix;
 #ifdef DETHRACE_3DFX_PATCH
     if (cockpit_on) {
@@ -2310,7 +2361,12 @@ void RenderAFrame(int pDepth_mask_on) {
     }
     gRender_screen->pixels = old_pixels;
     if (!gPalette_fade_time || GetRaceTime() > gPalette_fade_time + 500) {
-        PDScreenBufferSwap(0);
+        if (use_scene) {
+            RaceHud(1);
+            gHarness_platform.Swap(race_scene);
+        } else {
+            PDScreenBufferSwap(0);
+        }
     }
     if (gAction_replay_mode) {
         DoActionReplayPostSwap();

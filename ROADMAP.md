@@ -15,10 +15,12 @@ Keep the original experience available. Each enhancement should have a launcher 
 - [x] Add adjustable corner look-ahead and reduce vertical shake over bumps.
 - [x] Add horizontal right-stick orbit and delayed automatic centring. Resolve conflicts when the right stick controls steering. Offer a fixed field of view for motion sensitivity.
 
-## 3. Display and frame pacing
+## 3. Display and frame pacing · Software view implemented, awaiting playtesting
 
-- [ ] Add borderless fullscreen, display selection and frame limits. Compare frame times and input latency at 60, 120 and 144 Hz.
-- [ ] Support native resolutions and widescreen projection. Verify 4:3, 16:9 and 21:9 with matching vertical framing, circular wheels and unstretched menus.
+- [x] Expose borderless fullscreen, display selection, VSync and frame limits. Use fractional frame deadlines in SDL2 and SDL3.
+- [ ] Compare frame times and input latency on real 60, 120 and 144 Hz displays.
+- [x] Support desktop and widescreen resolutions for the external software view. Verify 4:3, 16:9 and 21:9 projection with a test cube.
+- [ ] Playtest wheels, HUD, menu transitions and monitor switching. Explore native cockpit and 3dfx rendering separately.
 
 ## 4. HUD and accessibility
 

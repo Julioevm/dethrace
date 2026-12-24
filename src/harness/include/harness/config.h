@@ -1,6 +1,7 @@
 #ifndef HARNESS_CONFIG_H
 #define HARNESS_CONFIG_H
 #include "chase.h"
+#include "display.h"
 #include "gamepad.h"
 
 #define MAX_PATH 1024
@@ -62,6 +63,7 @@ typedef struct tHarness_game_config {
     int enable_diagnostics;
     float volume_multiplier;
     int start_full_screen;
+    tDisplayOptions display;
     int gore_check;
     int sound_options;
 

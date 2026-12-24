@@ -292,8 +292,9 @@ int Harness_Init(int* argc, char* argv[]) {
     harness_game_config.enable_diagnostics = 0;
     // no volume multiplier
     harness_game_config.volume_multiplier = 1.0f;
-    // start window in windowed mode
+    // Start in borderless desktop fullscreen.
     harness_game_config.start_full_screen = 1;
+    harness_game_config.display.vsync = 1;
     // Disable gore check emulation
     harness_game_config.gore_check = 0;
     // Disable "Sound Options" menu
@@ -514,6 +515,13 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
     } else if (MATCH("General", "DemoTimeout")) {
         i = atoi(value);
         harness_game_config.demo_timeout = i * 1000;
+    } else if (MATCH("Display", "Resolution")) {
+        DisplayResolution(&harness_game_config.display, value);
+    } else if (MATCH("Display", "Monitor")) {
+        i = atoi(value);
+        harness_game_config.display.monitor = i > 0 ? i - 1 : 0;
+    } else if (MATCH("Display", "VSync")) {
+        harness_game_config.display.vsync = value[0] != '0';
     } else if (MATCH("General", "Windowed")) {
         harness_game_config.start_full_screen = (value[0] == '0');
     } else if (MATCH("General", "Emulate3DFX")) {

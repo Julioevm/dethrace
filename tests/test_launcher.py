@@ -37,6 +37,12 @@ class LauncherTest(unittest.TestCase):
         self.assertFalse(orbit.instate(["disabled"]))
         app.look.set("High")
         app.fields["Camera", "FixedFOV"].set("1")
+        self.assertEqual(app.fields["General", "Windowed"].get(), "Borderless fullscreen")
+        app.fields["General", "Windowed"].set("Windowed")
+        app.fields["General", "FPSLimit"].set("144 fps")
+        app.fields["Display", "VSync"].set("0")
+        app.fields["Display", "Monitor"].set("2")
+        app.fields["Display", "Resolution"].set("Desktop")
         app.modern.set("1")
         app.choices["Steer"][0].set("Right stick")
         self.assertTrue(orbit.instate(["disabled"]))
@@ -54,6 +60,9 @@ class LauncherTest(unittest.TestCase):
         self.assertEqual(Preferences(self.path).values, {
             ("General", "ModernHandling"): "1", ("General", "SteeringSensitivity"): "1.25",
             ("General", "ChaseCamera"): "Cinematic",
+            ("General", "Windowed"): "1", ("General", "FPSLimit"): "144",
+            ("Display", "VSync"): "0", ("Display", "Monitor"): "2",
+            ("Display", "Resolution"): "Desktop",
             ("Camera", "LookAhead"): "High", ("Camera", "FixedFOV"): "1",
             ("Controller", "Horn"): "North", ("Sound", "Enabled"): "0",
         })

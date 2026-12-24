@@ -14,6 +14,10 @@
     X(GameControllerGetAxis, Sint16, (SDL_GameController*, SDL_GameControllerAxis))     \
     X(GameControllerGetButton, Uint8, (SDL_GameController*, SDL_GameControllerButton))  \
     X(Quit, void, (void))                                                               \
+    X(GetPerformanceFrequency, Uint64, (void))                                          \
+    X(GetPerformanceCounter, Uint64, (void))                                            \
+    X(GetDisplayBounds, int, (int, SDL_Rect*))                                          \
+    X(SetWindowPosition, void, (SDL_Window*, int, int))                                 \
     X(Delay, void, (Uint32))                                                            \
     X(GetTicks, Uint32, (void))                                                         \
     X(GetError, const char*, (void))                                                    \

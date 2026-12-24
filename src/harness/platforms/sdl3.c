@@ -19,8 +19,6 @@ static SDL_GLContext gl_context;
 
 static int render_width, render_height;
 
-static Uint32 last_frame_time;
-
 static void (*gKeyHandler_func)(void);
 
 // 32 bytes, 1 bit per key. Matches dos executable behavior
@@ -77,12 +75,16 @@ static void* sdl3_so;
 #define FOREACH_SDLX_SYM FOREACH_SDL3_SYM
 
 #include "sdl_dyn_common.h"
+#include "sdl_display.h"
 
 static void calculate_viewport(int window_width, int window_height) {
     int vp_width, vp_height;
     float target_aspect_ratio;
     float aspect_ratio;
 
+    if (!gBack_screen || window_width <= 0 || window_height <= 0) {
+        return;
+    }
     aspect_ratio = (float)window_width / window_height;
     target_aspect_ratio = (float)gBack_screen->width / gBack_screen->height;
 
@@ -270,21 +272,6 @@ static int SDL3_Harness_GetMousePosition(int* pX, int* pY) {
     return 0;
 }
 
-static void limit_fps(void) {
-    Uint32 now = SDL3_GetTicks();
-    if (last_frame_time != 0) {
-        unsigned int frame_time = now - last_frame_time;
-        last_frame_time = now;
-        if (frame_time < 100) {
-            int sleep_time = (1000 / harness_game_config.fps) - frame_time;
-            if (sleep_time > 5) {
-                gHarness_platform.Sleep(sleep_time);
-            }
-        }
-    }
-    last_frame_time = SDL3_GetTicks();
-}
-
 static int SDL3_Harness_ShowErrorMessage(char* title, char* message) {
     fprintf(stderr, "%s", message);
     SDL3_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, message, window);
@@ -293,7 +280,9 @@ static int SDL3_Harness_ShowErrorMessage(char* title, char* message) {
 
 static void SDL3_Harness_CreateWindow(const char* title, int width, int height, tHarness_window_type window_type) {
     int window_width, window_height;
-    SDL_WindowFlags extra_window_flags;
+    SDL_Rect bounds;
+    tDisplayOptions* options = &harness_game_config.display;
+    Uint32 extra_window_flags;
 
     render_width = width;
     render_height = height;
@@ -316,11 +305,19 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         RefreshGamepad();
     }
 
-    extra_window_flags = SDL_WINDOW_RESIZABLE;
-
-    if (harness_game_config.start_full_screen) {
-        extra_window_flags |= SDL_WINDOW_FULLSCREEN;
+    options->scene_enabled = 0;
+    bounds = display_bounds();
+    DisplaySize(options, bounds.w, bounds.h);
+    if (options->width && !harness_game_config.start_full_screen && window_type == eWindow_type_software) {
+        window_width = options->width;
+        window_height = options->height;
     }
+    extra_window_flags = SDL_WINDOW_RESIZABLE;
+    frame_deadline = 0.;
+    last_screen_src = NULL;
+    scene_texture = NULL;
+    gl_context = NULL;
+    renderer = NULL;
 
     if (window_type == eWindow_type_opengl) {
         SDL3_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
@@ -334,6 +331,7 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         if (window == NULL) {
             LOG_PANIC2("Failed to create window: %s", SDL3_GetError());
         }
+        configure_window(bounds, window_width, window_height);
         gl_context = SDL3_GL_CreateContext(window);
 
         if (gl_context == NULL) {
@@ -347,7 +345,7 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         if (gl_context == NULL) {
             LOG_PANIC2("Failed to create OpenGL context: %s", SDL3_GetError());
         }
-        SDL3_GL_SetSwapInterval(1);
+        SDL3_GL_SetSwapInterval(options->vsync);
 
     } else {
         window = SDL3_CreateWindow(title,
@@ -357,11 +355,12 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
             LOG_PANIC2("Failed to create window: %s", SDL3_GetError());
         }
 
+        configure_window(bounds, window_width, window_height);
         renderer = SDL3_CreateRenderer(window, NULL);
         if (renderer == NULL) {
             LOG_PANIC2("Failed to create renderer: %s", SDL3_GetError());
         }
-        SDL3_SetRenderVSync(renderer, 1);
+        SDL3_SetRenderVSync(renderer, options->vsync);
         SDL3_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
         SDL3_SetRenderLogicalPresentation(renderer, render_width, render_height, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
@@ -382,6 +381,7 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         if (!SDL3_SetTextureScaleMode(screen_texture, SDL_SCALEMODE_NEAREST)) {
             LOG_PANIC2("Failed to set texture scale mode: %s", SDL3_GetError());
         }
+        create_scene_texture();
     }
 
     SDL3_HideCursor();
@@ -393,31 +393,12 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
 }
 
 static void SDL3_Harness_Swap(br_pixelmap* back_buffer) {
-
     SDL3_Harness_ProcessWindowMessages();
-
     if (gl_context != NULL) {
+        limit_fps();
         SDL3_GL_SwapWindow(window);
     } else {
-        uint8_t* src_pixels = back_buffer->pixels;
-        uint32_t* dest_pixels;
-        int dest_pitch;
-
-        SDL3_LockTexture(screen_texture, NULL, (void**)&dest_pixels, &dest_pitch);
-        for (int i = 0; i < back_buffer->height * back_buffer->width; i++) {
-            *dest_pixels = converted_palette[*src_pixels];
-            dest_pixels++;
-            src_pixels++;
-        }
-        SDL3_UnlockTexture(screen_texture);
-        SDL3_RenderClear(renderer);
-        SDL3_RenderTexture(renderer, screen_texture, NULL, NULL);
-        SDL3_RenderPresent(renderer);
-        last_screen_src = back_buffer;
-    }
-
-    if (harness_game_config.fps != 0) {
-        limit_fps();
+        present_software(back_buffer);
     }
 }
 

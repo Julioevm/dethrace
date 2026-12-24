@@ -14,6 +14,11 @@
     X(GetGamepadAxis, Sint16, (SDL_Gamepad*, SDL_GamepadAxis))                                          \
     X(GetGamepadButton, bool, (SDL_Gamepad*, SDL_GamepadButton))                                        \
     X(Quit, void, (void))                                                                               \
+    X(GetPerformanceFrequency, Uint64, (void))                                                          \
+    X(GetPerformanceCounter, Uint64, (void))                                                            \
+    X(GetDisplays, SDL_DisplayID*, (int*))                                                              \
+    X(GetDisplayBounds, bool, (SDL_DisplayID, SDL_Rect*))                                               \
+    X(SetWindowPosition, bool, (SDL_Window*, int, int))                                                 \
     X(Delay, void, (Uint32))                                                                            \
     X(GetTicks, Uint64, (void))                                                                         \
     X(GetError, const char*, (void))                                                                    \
