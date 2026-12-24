@@ -148,6 +148,8 @@ target_sources(dethrace PRIVATE
     common/grafdata.h
     common/graphics.c
     common/graphics.h
+    common/shadow.c
+    common/shadow.h
     common/init.c
     common/init.h
     common/input.c

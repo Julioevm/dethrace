@@ -49,6 +49,8 @@ class LauncherTest(unittest.TestCase):
         app.fields["Display", "VSync"].set("0")
         app.fields["Display", "Monitor"].set("2")
         app.fields["Display", "Resolution"].set("Desktop")
+        self.assertEqual(app.fields["Display", "VehicleShadows"].get(), "Classic")
+        app.fields["Display", "VehicleShadows"].set("Dynamic (high)")
         app.modern.set("1")
         app.choices["Steer"][0].set("Right stick")
         self.assertTrue(orbit.instate(["disabled"]))
@@ -76,6 +78,7 @@ class LauncherTest(unittest.TestCase):
             ("General", "Windowed"): "1", ("General", "FPSLimit"): "144",
             ("Display", "VSync"): "0", ("Display", "Monitor"): "2",
             ("Display", "Resolution"): "Desktop",
+            ("Display", "VehicleShadows"): "High",
             ("HUD", "Style"): "Modern", ("HUD", "Scale"): "125", ("HUD", "SafeArea"): "6",
             ("Camera", "LookAhead"): "High", ("Camera", "FixedFOV"): "1",
             ("Controller", "Horn"): "North", ("Sound", "Enabled"): "0",

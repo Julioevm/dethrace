@@ -47,7 +47,8 @@ Automated layout checks cover all three resolutions. The Linux demo smoke test c
 
 ## 7. Graphics
 
-- [ ] Prototype dynamic vehicle shadows and lighting with quality settings and a fallback for unsupported renderers.
+- [x] Prototype dynamic vehicle shadows with two quality settings in the software renderer and a Classic fallback for unsupported renderers.
+- [ ] Prototype dynamic lighting with quality settings and a fallback for unsupported renderers.
 - [ ] Compare busy scenes on representative hardware. Check visibility in tunnels, replay rendering and frame times before enabling any new default.
 
 ## Release checks

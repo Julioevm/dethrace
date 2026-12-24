@@ -19,7 +19,7 @@ Run the copy of `launcher.py` next to the executable with Python 3.8 or later an
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
 - **Camera** selects the chase preset and adjusts follow behavior.
-- **Display** sets the window mode, monitor, external race resolution, frame limit and vertical sync.
+- **Display** sets the window mode, monitor, external race resolution, frame limit, vehicle shadows and vertical sync.
 - **Extras** groups legacy graphics, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
 
 ## Example dethrace.ini file
@@ -69,6 +69,7 @@ SelfCentringSpeed = 1.0
 [Display]
 Monitor = 1
 Resolution = Classic
+VehicleShadows = Classic
 VSync = 1
 
 [HUD]
@@ -121,7 +122,10 @@ AdapterName = ""
 | --- | --- | --- |
 | `Monitor` | `1` | Choose a display by SDL order, starting at 1. Unavailable numbers fall back to the first display. Window placement depends on the desktop environment. |
 | `Resolution` | `Classic` | Choose Desktop to match SDL display bounds, or a size such as 1920x1080 or 3440x1440. |
+| `VehicleShadows` | `Classic` | Choose `Dynamic` for vehicle silhouettes or `High` for finer detail and smoother edges. |
 | `VSync` | `1` | Request synchronized presentation. Set to 0 to allow tearing and remove the refresh-rate cap. |
+
+In the launcher, select **Display → Vehicle shadows → Dynamic** or **Dynamic (high)**. The in-game shadow setting controls which vehicles cast shadows. Both dynamic modes project the current car mesh along a fixed light direction onto visible track surfaces. Translucent shadows fade as the car rises. High uses a 192×192 shadow map per car with extra edge filtering. Dynamic uses 96×96. OpenGL/3dfx falls back to Classic.
 
 The experimental resolution override renders the external software view at the chosen dimensions and widens the horizontal view while preserving vertical framing. HUD graphics stay centred at their original proportions. Menus, cockpit, map, reduced-size views and 3dfx keep their original render sizes. The **High resolution** option in Extras still controls the classic graphics mode.
 

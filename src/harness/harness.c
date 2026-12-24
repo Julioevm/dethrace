@@ -525,6 +525,9 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
         harness_game_config.display.monitor = i > 0 ? i - 1 : 0;
     } else if (MATCH("Display", "VSync")) {
         harness_game_config.display.vsync = value[0] != '0';
+    } else if (MATCH("Display", "VehicleShadows")) {
+        harness_game_config.display.vehicle_shadows = strcasecmp(value, "High") == 0 ? eVehicleShadowsHigh
+            : strcasecmp(value, "Dynamic") == 0 ? eVehicleShadowsDynamic : eVehicleShadowsClassic;
     } else if (MATCH("HUD", "Style")) {
         harness_game_config.hud.modern = strcasecmp(value, "Modern") == 0;
     } else if (MATCH("HUD", "Scale")) {

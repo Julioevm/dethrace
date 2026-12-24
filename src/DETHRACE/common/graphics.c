@@ -31,6 +31,7 @@
 #include "powerup.h"
 #include "pratcam.h"
 #include "replay.h"
+#include "shadow.h"
 #include "sound.h"
 #include "spark.h"
 #include "structur.h"
@@ -1773,6 +1774,13 @@ void ProcessShadow(tCar_spec* pCar, br_actor* pWorld, tTrack_spec* pTrack_spec, 
     }
 }
 
+static int UseDynamicShadows(void) {
+    return harness_game_config.display.vehicle_shadows != eVehicleShadowsClassic
+        && gShadow_level != eShadow_none && !harness_game_config.opengl_3dfx_mode
+        && gRender_screen->type == BR_PMT_INDEX_8 && gDepth_buffer->type == BR_PMT_DEPTH_16
+        && gDepth_shade_table && gDepth_shade_table->height > 6 && gDepth_shade_table->width >= 256;
+}
+
 // IDA: void __usercall RenderShadows(br_actor *pWorld@<EAX>, tTrack_spec *pTrack_spec@<EDX>, br_actor *pCamera@<EBX>, br_matrix34 *pCamera_to_world_transform@<ECX>)
 // FUNCTION: CARM95 0x004b57b6
 void RenderShadows(br_actor* pWorld, tTrack_spec* pTrack_spec, br_actor* pCamera, br_matrix34* pCamera_to_world_transform) {
@@ -1782,6 +1790,11 @@ void RenderShadows(br_actor* pWorld, tTrack_spec* pTrack_spec, br_actor* pCamera
     tCar_spec* the_car;
     br_vector3 camera_to_car;
     br_scalar distance_factor;
+    int dynamic = UseDynamicShadows();
+    br_matrix34 camera_to_world;
+    if (dynamic) {
+        BrActorToActorMatrix34(&camera_to_world, pCamera, pWorld);
+    }
 
     if (gShadow_level != eShadow_none) {
         for (cat = eVehicle_self; cat <= (gShadow_level == eShadow_everyone           ? 4
@@ -1814,10 +1827,19 @@ void RenderShadows(br_actor* pWorld, tTrack_spec* pTrack_spec, br_actor* pCamera
                         continue;
                     }
                 }
-                ProcessShadow(the_car, gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world, distance_factor);
+                if (dynamic) {
+                    br_actor* body = the_car->car_model_actors[the_car->principal_car_actor].actor;
+                    if (body) {
+                        DrawVehicleShadow(body, &the_car->car_master_actor->t.t.mat, pCamera->type_data,
+                            &camera_to_world, gRender_screen, gDepth_buffer, gFancy_shadow ? gDepth_shade_table : NULL,
+                            harness_game_config.display.vehicle_shadows == eVehicleShadowsHigh);
+                    }
+                } else {
+                    ProcessShadow(the_car, gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world, distance_factor);
+                }
             }
         }
-        if (gFancy_shadow) {
+        if (!dynamic && gFancy_shadow) {
             for (i = 0; i < gSaved_table_count; i++) {
                 gSaved_shade_tables[i].original->height = gSaved_shade_tables[i].copy->height;
                 gSaved_shade_tables[i].original->pixels = gSaved_shade_tables[i].copy->pixels;
@@ -2169,10 +2191,20 @@ void RenderAFrame(int pDepth_mask_on) {
     for (i = 0; i < (gMap_mode && !gSmall_frames_are_slow ? 3 : 1); i++)
 #endif
     {
-        RenderShadows(gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world);
+        int dynamic_shadows = UseDynamicShadows();
+        if (!dynamic_shadows) {
+            RenderShadows(gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world);
+        }
         BrZbSceneRenderBegin(gUniverse_actor, gCamera, gRender_screen, gDepth_buffer);
+        if (dynamic_shadows) {
+            // Shade opaque track pixels before drawing the vehicles themselves.
+            ProcessTrack(gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world, 0);
+            RenderShadows(gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world);
+        }
         ProcessNonTrackActors(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world, &old_camera_matrix);
-        ProcessTrack(gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world, 0);
+        if (!dynamic_shadows) {
+            ProcessTrack(gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world, 0);
+        }
         RenderLollipops();
 
         DepthEffectSky(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world);

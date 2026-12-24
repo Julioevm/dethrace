@@ -126,6 +126,11 @@ endif()
 
 if(BUILD_TESTS AND NOT MSVC_42_FOR_RECCMP)
     enable_testing()
+    add_executable(dethrace_shadow_test tests/shadow.c src/DETHRACE/common/shadow.c)
+    target_include_directories(dethrace_shadow_test PRIVATE src/DETHRACE/common)
+    target_link_libraries(dethrace_shadow_test PRIVATE BRender::Full BRender::DDI compile_with_werror)
+    add_test(NAME dethrace_shadow COMMAND dethrace_shadow_test)
+
     add_executable(dethrace_hud_test tests/hud.c)
     target_link_libraries(dethrace_hud_test PRIVATE harness)
     add_test(NAME dethrace_hud COMMAND dethrace_hud_test)

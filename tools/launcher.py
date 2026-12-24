@@ -224,6 +224,7 @@ class Launcher:
         self.choices["Steer"][0].trace_add("write", self.refresh)
         self.display_choices = {
             ("General", "Windowed"): {"0": "Borderless fullscreen", "1": "Windowed"},
+            ("Display", "VehicleShadows"): {"Classic": "Classic", "Dynamic": "Dynamic", "High": "Dynamic (high)"},
             ("General", "FPSLimit"): {"0": "Unlimited", **{str(n): f"{n} fps" for n in (30, 60, 75, 90, 120, 144, 165, 240)}},
         }
         for i, (label, section, key, default, values) in enumerate([
@@ -233,6 +234,7 @@ class Launcher:
              ("Classic", "Desktop", "1024x768", "1280x720", "1920x1080", "2560x1080",
               "2560x1440", "3440x1440", "3840x2160")),
             ("Frame limit", "General", "FPSLimit", "60", None),
+            ("Vehicle shadows", "Display", "VehicleShadows", "Classic", None),
         ]):
             options = self.display_choices.get((section, key))
             if options:
@@ -244,11 +246,11 @@ class Launcher:
             ttk.Combobox(display, state="readonly", textvariable=self.field(section, key, default, options),
                          values=values, width=21).grid(row=i, column=1, sticky="e", pady=6)
         ttk.Checkbutton(display, text="Vertical sync", variable=self.field("Display", "VSync", "1")).grid(
-            row=4, column=0, sticky="w", pady=10)
+            row=5, column=0, sticky="w", pady=6)
         ttk.Label(display, foreground=SOFT, wraplength=430,
-                  text="Race resolution applies to the external software view. Menus, cockpit and 3dfx "
-                       "keep their original resolution. Choose Desktop to match your monitor.").grid(
-            row=5, column=0, columnspan=2, sticky="w", pady=9)
+                  text="Race resolution applies to the external software view. Dynamic shadows require "
+                       "software rendering. Choose which cars cast shadows in the game options.").grid(
+            row=6, column=0, columnspan=2, sticky="w", pady=6)
         self.hud_settings = (("Scale", "HUD scale (%)", "100", 75, 150),
                              ("SafeArea", "Safe-area margin (%)", "3", 0, 15))
         saved_style = self.prefs.values.get(("HUD", "Style"), "Classic")

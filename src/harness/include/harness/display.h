@@ -1,6 +1,12 @@
 #ifndef HARNESS_DISPLAY_H
 #define HARNESS_DISPLAY_H
 
+typedef enum {
+    eVehicleShadowsClassic,
+    eVehicleShadowsDynamic,
+    eVehicleShadowsHigh
+} tVehicleShadows;
+
 typedef struct {
     int monitor;
     int vsync;
@@ -8,6 +14,7 @@ typedef struct {
     int scene_enabled;
     int width;
     int height;
+    tVehicleShadows vehicle_shadows;
 } tDisplayOptions;
 
 void DisplayResolution(tDisplayOptions* options, const char* value);
