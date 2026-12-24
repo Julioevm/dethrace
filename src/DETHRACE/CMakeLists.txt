@@ -363,3 +363,21 @@ if(DETHRACE_INSTALL)
         endif()
     endif()
 endif()
+
+if(NOT MSVC_42_FOR_RECCMP)
+    set(launcher "${PROJECT_SOURCE_DIR}/tools/launcher.py")
+    add_custom_target(dethrace_launcher ALL
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${launcher}" "$<TARGET_FILE_DIR:dethrace>/launcher.py"
+        DEPENDS dethrace
+        VERBATIM)
+    if(DETHRACE_INSTALL)
+        if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND DETHRACE_USE_LSB_GAMES)
+            install(PROGRAMS "${launcher}" DESTINATION games)
+        elseif(APPLE)
+            install(PROGRAMS "${launcher}" DESTINATION .)
+        else()
+            install(PROGRAMS "${launcher}" DESTINATION "${CMAKE_INSTALL_BINDIR}")
+        endif()
+    endif()
+endif()

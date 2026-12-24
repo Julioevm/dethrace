@@ -1,5 +1,6 @@
 #ifndef HARNESS_CONFIG_H
 #define HARNESS_CONFIG_H
+#include "gamepad.h"
 
 #define MAX_PATH 1024
 
@@ -46,6 +47,7 @@ typedef struct tHarness_game_config {
     int enable_cd_check;
     int physics_per_frame;
     int modern_handling;
+    tDriveBindings bindings;
     float steering_sensitivity;
     float self_centring_speed;
     float fps;

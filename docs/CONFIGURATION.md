@@ -10,6 +10,16 @@ Dethrace looks for a `dethrace.ini` file in the [system preferences directory](h
 
 If this file is not present, dethrace will run with default configuration and attempt to discover the correct Carmageddon directory to use (see below).
 
+## Launcher
+
+Run the copy of `launcher.py` next to the executable with Python 3.8 or later and Tk (on Debian, install `python3-tk`). You can also run `python3 tools/launcher.py` from the source tree and select a built executable when prompted. Keep the game data beside the executable or configure the [game directory](#order-of-precedence-for-game-directory-detection) below.
+
+**Save** updates changed settings in the preferences file. **Play game** saves and starts Dethrace. You can still start the game directly. On Linux, both programs respect `XDG_DATA_HOME`.
+
+- **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
+- **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
+- **Extras** groups display, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
+
 ## Example dethrace.ini file
 ```ini
 [General]
@@ -52,6 +62,14 @@ ModernHandling = 0
 SteeringSensitivity = 1.0
 SelfCentringSpeed = 1.0
 
+[Controller]
+Steer = LeftX
+Accelerate = RightTrigger
+Brake = LeftTrigger
+Handbrake = South
+Horn = East
+ShiftDown = West
+
 [Games]
 c1 = /opt/carma/c1
 c1demo = /opt/carma/c1demo
@@ -87,6 +105,8 @@ The mode runs vehicle physics every 20 ms and takes precedence over `PhysicsPerF
 ### Controller support
 
 With modern handling enabled, SDL2 and SDL3 automatically use the first recognized gamepad for single-player driving. You can connect or disconnect it during a race. Keyboard controls stay active and take priority for the same steering or pedal input. Use the keyboard for menus.
+
+The default mapping is shown below. In `[Controller]`, use `LeftX` or `RightX` for steering. Other actions accept `LeftTrigger`, `RightTrigger`, `South`, `East`, `West`, `North`, `LeftShoulder`, `RightShoulder`, `LeftStick` or `RightStick` (clicks), `Up`, `Down`, `Left`, `Right` (D-pad), `Back`, `Start` or `Guide`. Any action accepts `None`. Names are case-sensitive.
 
 | Control | Action |
 | --- | --- |

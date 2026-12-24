@@ -1,0 +1,48 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from tools.launcher import Launcher, Preferences, tk
+
+
+class LauncherTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "dethrace.ini"
+
+    def test_patch(self):
+        self.path.write_bytes(b"[General]\r\nModernHandling = 0 ; keep\r\n[Games]\r\nc1 = /path\r\n")
+        prefs = Preferences(self.path)
+        prefs.save({("General", "ModernHandling"): "1", ("Controller", "Horn"): "North"})
+        self.assertEqual(self.path.read_bytes(),
+                         b"[General]\r\nModernHandling = 1 ; keep\r\n[Games]\r\nc1 = /path\r\n"
+                         b"[Controller]\r\nHorn = North\r\n")
+        with self.assertRaises(ValueError):
+            prefs.save({("Controller", "Horn"): "East"})
+
+    @patch("tools.launcher.subprocess.Popen")
+    @patch("tools.launcher.messagebox.showerror")
+    def test_launch(self, error, popen):
+        root = tk.Tk()
+        binary = self.path.with_name("dethrace")
+        binary.touch()
+        app = Launcher(root, Preferences(self.path), binary)
+        root.update()
+        app.modern.set("1")
+        app.choices["Steer"][0].set("Right stick")
+        app.choices["Horn"][0].set("A / Cross")
+        app.play()
+        error.assert_called_once()
+        popen.assert_not_called()
+        app.reset_mapping()
+        app.choices["Horn"][0].set("Y / Triangle")
+        app.fields["General", "SteeringSensitivity"].set("1.25")
+        app.fields["Sound", "Enabled"].set("0")
+        app.play()
+        popen.assert_called_once_with([str(binary)], cwd=binary.parent)
+        self.assertEqual(Preferences(self.path).values, {
+            ("General", "ModernHandling"): "1", ("General", "SteeringSensitivity"): "1.25",
+            ("Controller", "Horn"): "North", ("Sound", "Enabled"): "0",
+        })

@@ -133,16 +133,28 @@ static void RefreshGamepad(void) {
     SDL3_free(ids);
 }
 
+static int ReadGamepadInput(tDriveInput input) {
+    switch (input) {
+    case kUnbound:
+        return 0;
+    case kLeftX:
+        return SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
+    case kRightX:
+        return SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);
+    case kLeftTrigger:
+        return SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+    case kRightTrigger:
+        return SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    default:
+        return SDL3_GetGamepadButton(gamepad, (SDL_GamepadButton)input) ? 32767 : 0;
+    }
+}
+
 static void SDL3_Harness_GetGamepadState(tHarness_gamepad* state) {
     if (!gamepad || !(SDL3_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS)) {
         return;
     }
-    state->steering = SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
-    state->throttle = SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
-    state->brake = SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
-    state->handbrake = SDL3_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_SOUTH);
-    state->horn = SDL3_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_EAST);
-    state->change_down = SDL3_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_WEST);
+    GamepadPoll(&harness_game_config.bindings, ReadGamepadInput, state);
 }
 
 static void SDL3_Harness_DestroyWindow(void) {

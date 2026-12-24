@@ -2,21 +2,13 @@
 #define HARNESS_HOOKS_H
 
 #include "brender.h"
+#include "gamepad.h"
 #include <stdio.h>
 
 typedef enum tHarness_window_type {
     eWindow_type_software = 0,
     eWindow_type_opengl = 1,
 } tHarness_window_type;
-
-typedef struct tHarness_gamepad {
-    int steering; // -32768 (left) to 32767 (right)
-    int throttle; // triggers range from 0 to 32767
-    int brake;
-    int handbrake;
-    int horn;
-    int change_down;
-} tHarness_gamepad;
 
 // Platform implementation functions
 typedef struct tHarness_platform {

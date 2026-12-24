@@ -68,6 +68,10 @@ Dethrace does not ship with any content. You'll need access to the data from the
 
 Dethrace generally expects to be placed into the top level Carmageddon folder. You know you have the right folder when you see the original `CARMA.EXE` there. If you are on Windows, you must also place `SDL2.dll` in the same folder.
 
+### Launcher
+
+Run `python3 launcher.py` (Windows: `py launcher.py`) beside the built game. The optional launcher needs Python 3.8+ with Tk. Choose Classic or Modern handling, remap your controller and configure extras, then select **Play game**. See [launcher settings](docs/CONFIGURATION.md#launcher).
+
 ### Configuration INI file
 
 Alternatively, you may configure a different Carmageddon directory and settings by providing a [dethrace.ini file](docs/CONFIGURATION.md).

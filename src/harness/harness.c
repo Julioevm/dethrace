@@ -274,6 +274,7 @@ int Harness_Init(int* argc, char* argv[]) {
     // disabled by default for now until we are happy it doesn't cause other issues
     harness_game_config.physics_per_frame = 0;
     harness_game_config.modern_handling = 0;
+    GamepadDefaults(&harness_game_config.bindings);
     harness_game_config.steering_sensitivity = 1.f;
     harness_game_config.self_centring_speed = 1.f;
     // limit to 60 fps by default
@@ -496,7 +497,9 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
         harness_game_config.game_dirs_count++;
     }
 
-    else if (MATCH("General", "CdCheck")) {
+    else if (strcmp(section, "Controller") == 0) {
+        GamepadBind(&harness_game_config.bindings, name, value);
+    } else if (MATCH("General", "CdCheck")) {
         harness_game_config.enable_cd_check = (value[0] == '1');
     } else if (MATCH("General", "GoreCheck")) {
         harness_game_config.gore_check = (value[0] == '1');
