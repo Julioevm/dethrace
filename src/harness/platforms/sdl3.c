@@ -111,11 +111,46 @@ static int SDL3_Harness_SetWindowPos(void* hWnd, int x, int y, int nWidth, int n
     return 0;
 }
 
+static SDL_Gamepad* gamepad;
+
+static void CloseGamepad(void) {
+    if (gamepad) {
+        SDL3_CloseGamepad(gamepad);
+        gamepad = NULL;
+    }
+}
+
+static void RefreshGamepad(void) {
+    if (gamepad && SDL3_GamepadConnected(gamepad)) {
+        return;
+    }
+    CloseGamepad();
+    int count = 0;
+    SDL_JoystickID* ids = SDL3_GetGamepads(&count);
+    for (int i = 0; ids && i < count && !gamepad; ++i) {
+        gamepad = SDL3_OpenGamepad(ids[i]);
+    }
+    SDL3_free(ids);
+}
+
+static void SDL3_Harness_GetGamepadState(tHarness_gamepad* state) {
+    if (!gamepad || !(SDL3_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS)) {
+        return;
+    }
+    state->steering = SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
+    state->throttle = SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    state->brake = SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
+    state->handbrake = SDL3_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_SOUTH);
+    state->horn = SDL3_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_EAST);
+    state->change_down = SDL3_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_WEST);
+}
+
 static void SDL3_Harness_DestroyWindow(void) {
     // SDL3_GL_DeleteContext(context);
     if (window != NULL) {
         SDL3_DestroyWindow(window);
     }
+    CloseGamepad();
     SDL3_Quit();
     window = NULL;
 }
@@ -131,6 +166,10 @@ static void SDL3_Harness_ProcessWindowMessages(void) {
 
     while (SDL3_PollEvent(&event)) {
         switch (event.type) {
+        case SDL_EVENT_GAMEPAD_ADDED:
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            RefreshGamepad();
+            break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
             if (event.key.windowID != SDL3_GetWindowID(window)) {
@@ -258,6 +297,9 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
 
     if (!SDL3_Init(SDL_INIT_VIDEO)) {
         LOG_PANIC2("SDL_INIT_VIDEO error: %s", SDL3_GetError());
+    }
+    if (harness_game_config.modern_handling && SDL3_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        RefreshGamepad();
     }
 
     extra_window_flags = SDL_WINDOW_RESIZABLE;
@@ -409,6 +451,7 @@ static int SDL3_Harness_Platform_Init(tHarness_platform* platform) {
     platform->SetWindowPos = SDL3_Harness_SetWindowPos;
     platform->DestroyWindow = SDL3_Harness_DestroyWindow;
     platform->SetKeyHandler = SDL3_Harness_SetKeyHandler;
+    platform->GetGamepadState = SDL3_Harness_GetGamepadState;
     platform->GetKeyboardState = SDL3_Harness_GetKeyboardState;
     platform->GetMousePosition = SDL3_Harness_GetMousePosition;
     platform->GetMouseButtons = SDL3_Harness_GetMouseButtons;

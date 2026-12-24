@@ -1041,6 +1041,9 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
     if (c->keys.acc || c->joystick.acc >= 0) {
         if (fabs(c->curvature) > c->maxcurve / 2.0f && c->gear < 2 && c->gear && c->traction_control) {
             ts = 0.7f;
+            if (c->joystick.acc >= 0 && c == &gProgram_state.current_car && ModernHandlingEnabled()) {
+                ts = MIN(ts, c->joystick.acc / 54613.f);
+            }
         } else if (c->joystick.acc >= 0) {
             ts = c->joystick.acc / 54613.0;
         } else {
@@ -1055,7 +1058,10 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
     } else {
         c->traction_control = 1;
     }
-    if (c->keys.dec || (c->keys.acc && !c->gear) || c->joystick.dec > 0 || (c->joystick.acc > 0 && !c->gear)) {
+    if (c->joystick.dec > 0 && c == &gProgram_state.current_car && ModernHandlingEnabled()) {
+        // Trigger pressure directly selects brake force, independent of hold time.
+        c->brake_force = (c->joystick.dec / 65535.f) * (c->initial_brake + c->brake_increase);
+    } else if (c->keys.dec || (c->keys.acc && !c->gear) || c->joystick.dec > 0 || (c->joystick.acc > 0 && !c->gear)) {
         if (c->joystick.dec > 0) {
             brake_temp = (double)(c->joystick.dec / 0x10000) * c->brake_increase;
             c->brake_force = brake_temp + c->initial_brake;

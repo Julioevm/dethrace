@@ -84,6 +84,21 @@ Both settings below are multipliers. Restart Dethrace after editing the file to 
 
 The mode runs vehicle physics every 20 ms and takes precedence over `PhysicsPerFrame` in single-player. The game still polls inputs once per rendered frame, so very short taps can vary with frame timing.
 
+### Controller support
+
+With modern handling enabled, SDL2 and SDL3 automatically use the first recognized gamepad for single-player driving. You can connect or disconnect it during a race. Keyboard controls stay active and take priority for the same steering or pedal input. Use the keyboard for menus.
+
+| Control | Action |
+| --- | --- |
+| Left stick | Steer |
+| Right trigger (RT / R2) | Accelerate |
+| Left trigger (LT / L2) | Brake, then reverse when stopped |
+| Bottom face button (A / Cross) | Handbrake |
+| Right face button (B / Circle) | Horn |
+| Left face button (X / Square) | Shift down / disable traction control under throttle |
+
+Steering ignores the first 12.5% of stick travel and the triggers ignore about 3% of travel. The remaining range scales linearly to full input.
+
 ## Order of precedence for game directory detection:
 1. Directory pointed to by DefaultGame
 2. First game in the list if at least 1 game dir is specified

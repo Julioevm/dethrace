@@ -6,6 +6,13 @@
 #define FOREACH_SDL3_SYM(X)                                                                             \
     X(free, void, (void *))                                                                             \
     X(Init, bool, (Uint32))                                                                             \
+    X(InitSubSystem, bool, (SDL_InitFlags))                                                             \
+    X(GetGamepads, SDL_JoystickID*, (int*))                                                             \
+    X(OpenGamepad, SDL_Gamepad*, (SDL_JoystickID))                                                      \
+    X(GamepadConnected, bool, (SDL_Gamepad*))                                                           \
+    X(CloseGamepad, void, (SDL_Gamepad*))                                                               \
+    X(GetGamepadAxis, Sint16, (SDL_Gamepad*, SDL_GamepadAxis))                                          \
+    X(GetGamepadButton, bool, (SDL_Gamepad*, SDL_GamepadButton))                                        \
     X(Quit, void, (void))                                                                               \
     X(Delay, void, (Uint32))                                                                            \
     X(GetTicks, Uint64, (void))                                                                         \

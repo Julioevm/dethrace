@@ -14,6 +14,7 @@
 #include "globvrpb.h"
 #include "grafdata.h"
 #include "graphics.h"
+#include "harness/hooks.h"
 #include "harness/trace.h"
 #include "init.h"
 #include "input.h"
@@ -1941,6 +1942,15 @@ void BrakeInstantly(void) {
     BrVector3Set(&gProgram_state.current_car.v, 0.f, 0.f, 0.f);
 }
 
+// Rescale the range outside the dead zone. -1 means no analog input.
+static int GamepadMagnitude(int value, int dead_zone) {
+    if (value <= dead_zone) {
+        return -1;
+    }
+    // Negating full left produces 32768. Clamp before scaling.
+    return (MIN(value, 32767) - dead_zone) * 65535 / (32767 - dead_zone);
+}
+
 // IDA: void __usercall PollCarControls(tU32 pTime_difference@<EAX>)
 // FUNCTION: CARM95 0x004a3d80
 void PollCarControls(tU32 pTime_difference) {
@@ -1951,6 +1961,7 @@ void PollCarControls(tU32 pTime_difference) {
     tS32 joyY;
     tCar_controls keys;
     tJoystick joystick;
+    tHarness_gamepad pad = { 0 };
     tCar_spec* c;
 
     decay_steering = 1;
@@ -1966,6 +1977,9 @@ void PollCarControls(tU32 pTime_difference) {
         c->keys = keys;
         c->joystick = joystick;
     } else {
+        if (ModernHandlingEnabled() && gHarness_platform.GetGamepadState) {
+            gHarness_platform.GetGamepadState(&pad);
+        }
         if (gKey_mapping[46] < 115 && gKey_mapping[47] < 115) {
             if (KeyIsDown(46)) {
                 keys.left = 1;
@@ -1980,10 +1994,14 @@ void PollCarControls(tU32 pTime_difference) {
                 joystick.left = 0;
             }
         }
+        if (!keys.left && !keys.right && pad.steering != 0) {
+            joystick.left = GamepadMagnitude(-pad.steering, 4096);
+            joystick.right = GamepadMagnitude(pad.steering, 4096);
+        }
         if (KeyIsDown(12)) {
             keys.holdw = 1;
         }
-        if (KeyIsDown(53) || gRace_finished) {
+        if (KeyIsDown(53) || pad.handbrake || gRace_finished) {
             if (gInstant_handbrake && !gRace_finished) {
                 BrakeInstantly();
             } else {
@@ -1995,18 +2013,26 @@ void PollCarControls(tU32 pTime_difference) {
             if (joystick.acc > 0xFFFF) {
                 joystick.acc = 0xFFFF;
             }
-        } else if (KeyIsDown(48) && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {
-            keys.acc = 1;
+        } else if (!gRace_finished && !c->knackered && !gWait_for_it) {
+            if (KeyIsDown(48)) {
+                keys.acc = 1;
+            } else {
+                joystick.acc = GamepadMagnitude(pad.throttle, 1024);
+            }
         }
         if (gKey_mapping[49] >= 115) {
             joystick.dec = gJoy_array[gKey_mapping[49] - 115];
             if (joystick.dec > 0xFFFF) {
                 joystick.dec = 0xFFFF;
             }
-        } else if (KeyIsDown(49) && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {
-            keys.dec = 1;
+        } else if (!gRace_finished && !c->knackered && !gWait_for_it) {
+            if (KeyIsDown(49)) {
+                keys.dec = 1;
+            } else {
+                joystick.dec = GamepadMagnitude(pad.brake, 1024);
+            }
         }
-        if (KeyIsDown(55) && c->gear >= 0) {
+        if ((KeyIsDown(55) || pad.change_down) && c->gear >= 0) {
             keys.change_down = 1;
             c->just_changed_gear = 1;
             if (!keys.acc && joystick.acc <= 32000) {
@@ -2029,7 +2055,7 @@ void PollCarControls(tU32 pTime_difference) {
                 keys.down = 1;
             }
         }
-        if (KeyIsDown(58)) {
+        if (KeyIsDown(58) || pad.horn) {
             if (!gEntering_message) {
                 keys.horn = 1;
             }

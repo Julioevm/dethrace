@@ -9,6 +9,15 @@ typedef enum tHarness_window_type {
     eWindow_type_opengl = 1,
 } tHarness_window_type;
 
+typedef struct tHarness_gamepad {
+    int steering; // -32768 (left) to 32767 (right)
+    int throttle; // triggers range from 0 to 32767
+    int brake;
+    int handbrake;
+    int horn;
+    int change_down;
+} tHarness_gamepad;
+
 // Platform implementation functions
 typedef struct tHarness_platform {
     // Render a fullscreen quad using the specified pixel data
@@ -31,6 +40,9 @@ typedef struct tHarness_platform {
     void (*SetKeyHandler)(void (*handler_func)(void));
     // Get keyboard state. Argument expected to point to 32 byte buffer - 1 bit per key
     void (*GetKeyboardState)(br_uint_32* buffer);
+
+    // Optional. Leave the zero-initialized state untouched when unavailable.
+    void (*GetGamepadState)(tHarness_gamepad* state);
 
     // Sleep
     void (*Sleep)(br_uint_32 dwMilliseconds);
