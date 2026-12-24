@@ -145,8 +145,8 @@ class Launcher:
         banner.create_text(548, 41, text="LAUNCHER", anchor="e", fill=SOFT, font=("Helvetica", 10, "bold"))
         tabs = ttk.Notebook(root)
         tabs.pack(fill="both", padx=24)
-        handling, controller, extras = [ttk.Frame(tabs, padding=24) for _ in range(3)]
-        for tab, title in zip((handling, controller, extras), ("Handling", "Controller", "Extras")):
+        handling, controller, camera_tab, extras = [ttk.Frame(tabs, padding=24) for _ in range(4)]
+        for tab, title in zip((handling, controller, camera_tab, extras), ("Handling", "Controller", "Camera", "Extras")):
             tabs.add(tab, text=title)
             tab.columnconfigure(0, weight=1)
 
@@ -184,11 +184,31 @@ class Launcher:
         ttk.Button(controller, text="Reset mapping", command=self.reset_mapping).grid(
             row=7, column=1, sticky="e", pady=(12, 0))
         ttk.Label(controller, text="Keyboard stays active.", foreground=SOFT).grid(row=7, column=0, sticky="w")
-        ttk.Label(extras, text="Chase camera").grid(row=0, column=0, sticky="w")
-        camera = self.field("General", "ChaseCamera", "Classic")
-        ttk.Combobox(extras, state="readonly", values=("Classic", "Modern", "Cinematic"),
-                     textvariable=camera, width=15).grid(row=0, column=1, sticky="e")
-        for i, (section, key, label, default) in enumerate(EXTRAS, 1):
+        self.camera = self.field("General", "ChaseCamera", "Classic")
+        self.look = self.field("Camera", "LookAhead", "Normal")
+        for i, (name, var, choices) in enumerate([
+            ("Chase camera", self.camera, ("Classic", "Modern", "Cinematic")),
+            ("Corner look-ahead", self.look, ("Off", "Low", "Normal", "High")),
+        ]):
+            ttk.Label(camera_tab, text=name).grid(row=i, column=0, sticky="w")
+            box = ttk.Combobox(camera_tab, state="readonly", values=choices,
+                               textvariable=var, width=15)
+            box.grid(row=i, column=1, sticky="e", pady=6)
+        self.look_box = box
+        self.camera_options = {}
+        for i, (name, label, default) in enumerate([
+            ("Stabilize", "Reduce vertical shake", "1"),
+            ("FixedFOV", "Keep field of view fixed", "0"),
+            ("Orbit", "Right-stick orbit with automatic centring", "1"),
+        ], 2):
+            option = ttk.Checkbutton(camera_tab, text=label, variable=self.field("Camera", name, default))
+            option.grid(row=i, column=0, columnspan=2, sticky="w", pady=9)
+            self.camera_options[name] = option
+        self.camera_note = ttk.Label(camera_tab, foreground=SOFT, wraplength=430)
+        self.camera_note.grid(row=5, column=0, columnspan=2, sticky="w", pady=12)
+        self.camera.trace_add("write", self.refresh)
+        self.choices["Steer"][0].trace_add("write", self.refresh)
+        for i, (section, key, label, default) in enumerate(EXTRAS):
             ttk.Checkbutton(extras, text=label, variable=self.field(section, key, default)).grid(
                 row=i, column=0, sticky="w", pady=7)
         self.modern.trace_add("write", self.refresh)
@@ -212,6 +232,19 @@ class Launcher:
         return var
 
     def refresh(self, *_):
+        classic = self.camera.get() == "Classic"
+        conflict = self.choices["Steer"][0].get() == STICKS["RightX"]
+        self.look_box.configure(state="disabled" if classic else "readonly")
+        for name, option in self.camera_options.items():
+            disabled = classic or (name == "Orbit" and conflict)
+            option.configure(state="disabled" if disabled else "normal")
+        if classic:
+            note = "Choose Modern or Cinematic to adjust the chase camera."
+        elif conflict:
+            note = "Orbit is unavailable while the right stick is assigned to steering."
+        else:
+            note = "Move the right stick sideways to orbit. Release it to return behind the car."
+        self.camera_note.configure(text=note)
         for box in self.tuners:
             box.configure(state="normal" if self.modern.get() == "1" else "disabled")
 

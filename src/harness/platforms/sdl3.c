@@ -310,7 +310,9 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
     if (!SDL3_Init(SDL_INIT_VIDEO)) {
         LOG_PANIC2("SDL_INIT_VIDEO error: %s", SDL3_GetError());
     }
-    if (harness_game_config.modern_handling && SDL3_InitSubSystem(SDL_INIT_GAMEPAD)) {
+    if ((harness_game_config.modern_handling
+            || (harness_game_config.chase_preset != eChaseClassic && harness_game_config.chase_orbit))
+        && SDL3_InitSubSystem(SDL_INIT_GAMEPAD)) {
         RefreshGamepad();
     }
 

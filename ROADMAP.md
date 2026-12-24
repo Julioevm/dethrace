@@ -8,12 +8,12 @@ Keep the original experience available. Each enhancement should have a launcher 
 - [x] Save settings and map driving inputs for SDL2 and SDL3.
 - [ ] Check keyboard and physical controller response at 30, 60 and 120 fps, including disconnects and reconnects.
 
-## 2. Chase camera · In progress
+## 2. Chase camera · Implemented, awaiting playtesting
 
 - [x] Add Classic, Modern and Cinematic presets, spring-smoothed rotation and a gradual speed-based field of view.
-- [ ] Test corners, reversing, jumps, walls, recovery and replay transitions on the same route at multiple frame rates. Tune the presets from those runs.
-- [ ] Add adjustable corner look-ahead and reduce vertical shake over bumps. Keep the car visible during slides.
-- [ ] Add right-stick orbit and delayed automatic centring. Resolve conflicts when the right stick controls steering. Offer a fixed field of view for motion sensitivity.
+- [ ] Check car visibility in slides and test corners, reversing, jumps, walls, recovery and replay transitions on the same route at multiple frame rates. Tune the presets from those runs.
+- [x] Add adjustable corner look-ahead and reduce vertical shake over bumps.
+- [x] Add horizontal right-stick orbit and delayed automatic centring. Resolve conflicts when the right stick controls steering. Offer a fixed field of view for motion sensitivity.
 
 ## 3. Display and frame pacing
 

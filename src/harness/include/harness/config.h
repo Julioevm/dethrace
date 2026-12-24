@@ -49,6 +49,10 @@ typedef struct tHarness_game_config {
     int physics_per_frame;
     int modern_handling;
     tChasePreset chase_preset;
+    float chase_look_ahead;
+    int chase_stabilize;
+    int chase_orbit;
+    int chase_fixed_fov;
     tDriveBindings bindings;
     float steering_sensitivity;
     float self_centring_speed;

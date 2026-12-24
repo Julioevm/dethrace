@@ -31,14 +31,21 @@ class LauncherTest(unittest.TestCase):
         app = Launcher(root, Preferences(self.path), binary)
         root.update()
         self.assertEqual(app.fields["General", "ChaseCamera"].get(), "Classic")
+        orbit = app.camera_options["Orbit"]
+        self.assertTrue(orbit.instate(["disabled"]))
         app.fields["General", "ChaseCamera"].set("Cinematic")
+        self.assertFalse(orbit.instate(["disabled"]))
+        app.look.set("High")
+        app.fields["Camera", "FixedFOV"].set("1")
         app.modern.set("1")
         app.choices["Steer"][0].set("Right stick")
+        self.assertTrue(orbit.instate(["disabled"]))
         app.choices["Horn"][0].set("A / Cross")
         app.play()
         error.assert_called_once()
         popen.assert_not_called()
         app.reset_mapping()
+        self.assertFalse(orbit.instate(["disabled"]))
         app.choices["Horn"][0].set("Y / Triangle")
         app.fields["General", "SteeringSensitivity"].set("1.25")
         app.fields["Sound", "Enabled"].set("0")
@@ -47,5 +54,6 @@ class LauncherTest(unittest.TestCase):
         self.assertEqual(Preferences(self.path).values, {
             ("General", "ModernHandling"): "1", ("General", "SteeringSensitivity"): "1.25",
             ("General", "ChaseCamera"): "Cinematic",
+            ("Camera", "LookAhead"): "High", ("Camera", "FixedFOV"): "1",
             ("Controller", "Horn"): "North", ("Sound", "Enabled"): "0",
         })

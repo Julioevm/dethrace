@@ -23,6 +23,7 @@ void GamepadBind(tDriveBindings* bindings, const char* action, const char* input
 
 typedef struct tHarness_gamepad {
     int steering; // -32768 (left) to 32767 (right)
+    int camera_x;
     int throttle; // triggers range from 0 to 32767
     int brake;
     int handbrake;

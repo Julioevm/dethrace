@@ -4974,9 +4974,25 @@ static void ApplyChaseCamera(tCar_spec* car, br_vector3* direction, tU32 elapsed
     float speed_mps = car->speed * WORLD_SCALE * 1000.f;
     float yaw = atan2f(direction->v[0], direction->v[2]);
 
-    ChaseUpdate(&chase_state, harness_game_config.chase_preset, yaw, speed_mps, elapsed * 0.001f, manual);
-    direction->v[0] = sinf(chase_state.yaw);
-    direction->v[2] = cosf(chase_state.yaw);
+    float seconds = elapsed * 0.001f;
+    tHarness_gamepad pad = { 0 };
+
+    if (harness_game_config.chase_orbit && gHarness_platform.GetGamepadState) {
+        gHarness_platform.GetGamepadState(&pad);
+    }
+    if (!manual && !gCamera_yaw && car->maxcurve > 0.f && car->speedo_speed > 0.f) {
+        yaw += ChaseLookAhead(car->curvature / car->maxcurve, speed_mps, harness_game_config.chase_look_ahead);
+    }
+    ChaseUpdate(&chase_state, harness_game_config.chase_preset, yaw, speed_mps, seconds, manual);
+    if (manual) {
+        chase_state.orbit = chase_state.hold = 0.f;
+    }
+    yaw = chase_state.yaw + ChaseOrbit(&chase_state, manual ? 0 : pad.camera_x, seconds);
+    direction->v[0] = sinf(yaw);
+    direction->v[2] = cosf(yaw);
+    if (harness_game_config.chase_fixed_fov) {
+        return;
+    }
     chase_fov_offset = BrDegreeToAngle(chase_state.extra_degrees);
     if (camera->field_of_view + chase_fov_offset > 0x78e3) {
         chase_fov_offset = 0x78e3 - camera->field_of_view;
@@ -5773,6 +5789,12 @@ void PointCameraAtCar(tCar_spec* c, br_matrix34* m1, br_matrix34* m2) {
     m2->m[2][2] = -vn.v[2];
     BrVector3Sub(&tv2, pos, (br_vector3*)m2->m[3]);
     dist = BrVector3Dot(&tv2, &vn);
+    if (chase_state.initialized && harness_game_config.chase_stabilize && !gAction_replay_mode
+        && !gCamera_has_collided && !swoop && c == &gProgram_state.current_car) {
+        BrVector3Copy(&tv, &c->pos);
+        tv.v[1] = ChaseAimHeight(c->pos.v[1], gCamera_height, dist);
+        pos = &tv;
+    }
     theta = -BrRadianToAngle(atan2(m2->m[3][1] - pos->v[1], dist)) + off_centre_angle;
     BrMatrix34PreRotateX(m2, theta);
 }

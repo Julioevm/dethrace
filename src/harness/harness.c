@@ -275,6 +275,10 @@ int Harness_Init(int* argc, char* argv[]) {
     harness_game_config.physics_per_frame = 0;
     harness_game_config.modern_handling = 0;
     harness_game_config.chase_preset = eChaseClassic;
+    harness_game_config.chase_look_ahead = 10.f;
+    harness_game_config.chase_stabilize = 1;
+    harness_game_config.chase_orbit = 1;
+    harness_game_config.chase_fixed_fov = 0;
     GamepadDefaults(&harness_game_config.bindings);
     harness_game_config.steering_sensitivity = 1.f;
     harness_game_config.self_centring_speed = 1.f;
@@ -522,6 +526,15 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
         gGraf_spec_index = (value[0] == '1');
     } else if (MATCH("General", "PhysicsPerFrame")) {
         harness_game_config.physics_per_frame = (value[0] == '1');
+    } else if (MATCH("Camera", "LookAhead")) {
+        harness_game_config.chase_look_ahead = strcmp(value, "Off") == 0 ? 0.f
+            : strcmp(value, "Low") == 0 ? 5.f : strcmp(value, "High") == 0 ? 15.f : 10.f;
+    } else if (MATCH("Camera", "Stabilize")) {
+        harness_game_config.chase_stabilize = value[0] != '0';
+    } else if (MATCH("Camera", "Orbit")) {
+        harness_game_config.chase_orbit = value[0] != '0';
+    } else if (MATCH("Camera", "FixedFOV")) {
+        harness_game_config.chase_fixed_fov = value[0] == '1';
     } else if (MATCH("General", "ChaseCamera")) {
         harness_game_config.chase_preset = strcmp(value, "Modern") == 0 ? eChaseModern
             : strcmp(value, "Cinematic") == 0 ? eChaseCinematic : eChaseClassic;

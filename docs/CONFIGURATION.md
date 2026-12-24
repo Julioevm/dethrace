@@ -18,7 +18,8 @@ Run the copy of `launcher.py` next to the executable with Python 3.8 or later an
 
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
-- **Extras** groups camera, display, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
+- **Camera** selects the chase preset and adjusts follow behavior.
+- **Extras** groups display, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
 
 ## Example dethrace.ini file
 ```ini
@@ -64,6 +65,12 @@ ModernHandling = 0
 SteeringSensitivity = 1.0
 SelfCentringSpeed = 1.0
 
+[Camera]
+LookAhead = Normal
+Stabilize = 1
+Orbit = 1
+FixedFOV = 0
+
 [Controller]
 Steer = LeftX
 Accelerate = RightTrigger
@@ -93,7 +100,7 @@ AdapterName = ""
 
 ## Chase camera
 
-Select **Extras → Chase camera** or set `ChaseCamera` in `[General]`. The setting applies to your external driving view with either handling preset. Cockpit, replay and opponent views keep their original camera behavior.
+Select **Camera → Chase camera** or set `ChaseCamera` in `[General]`. The setting applies to your external driving view with either handling preset. Cockpit, replay and opponent views keep their original camera behavior.
 
 | Preset | Rotation | Extra field of view at speed |
 | --- | --- | --- |
@@ -102,6 +109,17 @@ Select **Extras → Chase camera** or set `ChaseCamera` in `[General]`. The sett
 | Cinematic | Slower spring response | Up to 10° |
 
 The view starts widening at 8 m/s and reaches its maximum target at 40 m/s. Manual camera rotation bypasses the spring. These initial settings still need in-game playtesting.
+
+Modern and Cinematic use the following settings in `[Camera]`. Classic ignores them.
+
+| Key | Default | Effect |
+| --- | --- | --- |
+| `LookAhead` | `Normal` | Turns the view toward a corner when driving forward. Off, Low, Normal and High limit rotation to 0°, 5°, 10° and 15° respectively. |
+| `Stabilize` | `1` | Dampens camera pitch over bumps. Set to 0 to follow the car's vertical movement directly. |
+| `Orbit` | `1` | Move the right stick horizontally to circle the car. After release, the camera holds for 0.65 seconds and eases back. Set to 0 to disable. |
+| `FixedFOV` | `0` | Set to 1 to disable speed-dependent widening. |
+
+Orbit works on SDL2 and SDL3 with either handling preset. Assigning the right stick to steering suspends orbit without changing the saved preference. To restore orbit, switch steering back to the left stick in **Controller**.
 
 ## Modern handling
 

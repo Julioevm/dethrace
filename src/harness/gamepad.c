@@ -33,6 +33,7 @@ void GamepadBind(tDriveBindings* bindings, const char* action, const char* input
 void GamepadPoll(const tDriveBindings* bindings, int (*read_input)(tDriveInput), tHarness_gamepad* state) {
     const tDriveInput* inputs = bindings->inputs;
     state->steering = read_input(inputs[kSteer]);
+    state->camera_x = inputs[kSteer] == kRightX ? 0 : read_input(kRightX);
     state->throttle = read_input(inputs[kAccelerate]);
     state->brake = read_input(inputs[kBrake]);
     state->handbrake = read_input(inputs[kHandbrake]) > 1024;

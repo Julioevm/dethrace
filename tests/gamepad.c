@@ -19,6 +19,7 @@ int main(void) {
     tHarness_gamepad state;
     GamepadDefaults(&bindings);
     GamepadPoll(&bindings, read_input, &state);
+    assert(state.camera_x == -20000);
     assert(state.brake == 16000 && state.steering == 0 && state.throttle == 0);
     GamepadBind(&bindings, "Steer", "RightX");
     GamepadBind(&bindings, "Steer", "South");
@@ -27,6 +28,7 @@ int main(void) {
     GamepadBind(&bindings, "Horn", "LeftTrigger");
     GamepadBind(&bindings, "Handbrake", "unknown");
     GamepadPoll(&bindings, read_input, &state);
+    assert(state.camera_x == 0);
     assert(state.steering == -20000 && state.brake == 0 && state.throttle == 32767);
     assert(state.horn && !state.handbrake && !state.change_down);
     assert(bindings.inputs[kHandbrake] == kSouth);
