@@ -144,9 +144,11 @@ class Launcher:
         banner.create_text(548, 41, text="LAUNCHER", anchor="e", fill=SOFT, font=("Helvetica", 10, "bold"))
         tabs = ttk.Notebook(root)
         tabs.pack(fill="both", padx=24)
-        handling, controller, camera_tab, display, hud, extras = [ttk.Frame(tabs, padding=24) for _ in range(6)]
-        for tab, title in zip((handling, controller, camera_tab, display, hud, extras),
-                              ("Handling", "Controller", "Camera", "Display", "HUD", "Extras")):
+        handling, controller, vibration, camera_tab, display, hud, extras = [
+            ttk.Frame(tabs, padding=24) for _ in range(7)
+        ]
+        for tab, title in zip((handling, controller, vibration, camera_tab, display, hud, extras),
+                              ("Handling", "Controller", "Vibration", "Camera", "Display", "HUD", "Extras")):
             tabs.add(tab, text=title)
             tab.columnconfigure(0, weight=1)
 
@@ -171,7 +173,7 @@ class Launcher:
         ttk.Label(handling, text="1.0 is standard. Set centring to 0 to turn it off.", foreground=SOFT).grid(
             row=7, column=0, columnspan=2, sticky="w", pady=10)
 
-        ttk.Checkbutton(controller, text="Modern handling (required for single-player gamepad input)",
+        ttk.Checkbutton(controller, text="Modern handling (required for analog driving)",
                         variable=self.modern).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 12))
         self.choices = {}
         for i, (key, label, default) in enumerate(ACTIONS, 1):
@@ -183,7 +185,19 @@ class Launcher:
                          textvariable=var, width=21).grid(row=i, column=1, pady=4)
         ttk.Button(controller, text="Reset mapping", command=self.reset_mapping).grid(
             row=7, column=1, sticky="e", pady=(12, 0))
-        ttk.Label(controller, text="Keyboard stays active.", foreground=SOFT).grid(row=7, column=0, sticky="w")
+        ttk.Checkbutton(controller, text="Controller menu navigation",
+                        variable=self.field("Controller", "MenuNavigation", "1")).grid(
+            row=7, column=0, sticky="w", pady=(12, 0))
+        self.vibration_settings = (("ImpactVibration", "Impacts (%)", "0", 0, 100),
+                                   ("TerrainVibration", "Rough terrain (%)", "0", 0, 100),
+                                   ("TractionVibration", "Traction loss (%)", "0", 0, 100))
+        for i, (key, label, default, minimum, maximum) in enumerate(self.vibration_settings):
+            ttk.Label(vibration, text=label).grid(row=i, column=0, sticky="w")
+            ttk.Spinbox(vibration, textvariable=self.field("Controller", key, default),
+                        from_=minimum, to=maximum, increment=5, width=9).grid(row=i, column=1, sticky="e", pady=6)
+        ttk.Label(vibration, foreground=SOFT, wraplength=430,
+                  text="Vibration follows controller input in single-player races. Set an effect to 0 to turn it off.").grid(
+            row=3, column=0, columnspan=2, sticky="w", pady=12)
         self.camera = self.field("General", "ChaseCamera", "Classic")
         self.look = self.field("Camera", "LookAhead", "Normal")
         for i, (name, var, choices) in enumerate([
@@ -311,12 +325,12 @@ class Launcher:
                 if value == self.initial[pair]:
                     continue
                 section, key = pair
-                if section == "Controller":
+                if section == "Controller" and key in self.choices:
                     value = next(k for k, v in self.choices[key][1].items() if v == value)
                 elif pair in self.display_choices:
                     value = next(k for k, v in self.display_choices[pair].items() if v == value)
                 changes[pair] = value
-            if any(section == "Controller" for section, _ in changes):
+            if any(section == "Controller" and key in self.choices for section, key in changes):
                 assigned = {}
                 for key, label, _ in ACTIONS:
                     button = self.choices[key][0].get()
@@ -337,16 +351,17 @@ class Launcher:
                     except ValueError:
                         raise ValueError(f"{label} must be between {minimum} and 10.") from None
                     changes[pair] = str(number)
-            for key, label, _, minimum, maximum in self.hud_settings:
-                pair = "HUD", key
-                if pair in changes:
-                    try:
-                        number = int(changes[pair])
-                        if not minimum <= number <= maximum:
-                            raise ValueError
-                    except ValueError:
-                        raise ValueError(f"{label} must be a whole number from {minimum} to {maximum}.") from None
-                    changes[pair] = str(number)
+            for section, settings in (("HUD", self.hud_settings), ("Controller", self.vibration_settings)):
+                for key, label, _, minimum, maximum in settings:
+                    pair = section, key
+                    if pair in changes:
+                        try:
+                            number = int(changes[pair])
+                            if not minimum <= number <= maximum:
+                                raise ValueError
+                        except ValueError:
+                            raise ValueError(f"{label} must be a whole number from {minimum} to {maximum}.") from None
+                        changes[pair] = str(number)
             self.prefs.save(changes)
             self.prefs = Preferences(self.prefs.path)
             self.initial = {pair: var.get() for pair, var in self.fields.items()}

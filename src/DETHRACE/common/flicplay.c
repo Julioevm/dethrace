@@ -5,6 +5,7 @@
 #include "errors.h"
 #include "globvars.h"
 #include "graphics.h"
+#include "harness/gamepad.h"
 #include "harness/trace.h"
 #include "input.h"
 #include "loading.h"
@@ -1551,7 +1552,7 @@ int PlayFlic(int pIndex, tU32 pSize, tS8* pData_ptr, br_pixelmap* pDest_pixelmap
     }
 
     last_frame = 0;
-    while ((!pInterruptable || !AnyKeyDown()) && !finished_playing) {
+    while ((!pInterruptable || (!AnyKeyDown() && !(ReadGamepadMenu() & kMenuButtons))) && !finished_playing) {
         new_time = PDGetTotalTime();
         if (gSound_time != 0 && new_time >= gSound_time) {
             DRS3StartSound(gEffects_outlet, gSound_ID);

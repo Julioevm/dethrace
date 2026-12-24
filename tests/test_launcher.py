@@ -61,6 +61,13 @@ class LauncherTest(unittest.TestCase):
         app.choices["Horn"][0].set("Y / Triangle")
         app.fields["General", "SteeringSensitivity"].set("1.25")
         app.fields["Sound", "Enabled"].set("0")
+        self.assertEqual(app.fields["Controller", "MenuNavigation"].get(), "1")
+        app.fields["Controller", "MenuNavigation"].set("0")
+        app.fields["Controller", "ImpactVibration"].set("101")
+        self.assertFalse(app.save())
+        app.fields["Controller", "ImpactVibration"].set("75")
+        app.fields["Controller", "TerrainVibration"].set("30")
+        app.fields["Controller", "TractionVibration"].set("45")
         app.play()
         popen.assert_called_once_with([str(binary)], cwd=binary.parent)
         self.assertEqual(Preferences(self.path).values, {
@@ -72,4 +79,6 @@ class LauncherTest(unittest.TestCase):
             ("HUD", "Style"): "Modern", ("HUD", "Scale"): "125", ("HUD", "SafeArea"): "6",
             ("Camera", "LookAhead"): "High", ("Camera", "FixedFOV"): "1",
             ("Controller", "Horn"): "North", ("Sound", "Enabled"): "0",
+            ("Controller", "MenuNavigation"): "0", ("Controller", "ImpactVibration"): "75",
+            ("Controller", "TerrainVibration"): "30", ("Controller", "TractionVibration"): "45",
         })

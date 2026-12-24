@@ -268,6 +268,8 @@ int Harness_Init(int* argc, char* argv[]) {
     harness_game_config.chase_orbit = 1;
     harness_game_config.chase_fixed_fov = 0;
     GamepadDefaults(&harness_game_config.bindings);
+    harness_game_config.controller_navigation = 1;
+    memset(&harness_game_config.vibration, 0, sizeof(harness_game_config.vibration));
     harness_game_config.steering_sensitivity = 1.f;
     harness_game_config.self_centring_speed = 1.f;
     // limit to 60 fps by default
@@ -495,7 +497,17 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
     }
 
     else if (strcmp(section, "Controller") == 0) {
-        GamepadBind(&harness_game_config.bindings, name, value);
+        if (strcmp(name, "MenuNavigation") == 0) {
+            harness_game_config.controller_navigation = value[0] != '0';
+        } else if (strcmp(name, "ImpactVibration") == 0) {
+            harness_game_config.vibration.impact = HudParsePercent(value, 0, 100, 0);
+        } else if (strcmp(name, "TerrainVibration") == 0) {
+            harness_game_config.vibration.terrain = HudParsePercent(value, 0, 100, 0);
+        } else if (strcmp(name, "TractionVibration") == 0) {
+            harness_game_config.vibration.traction = HudParsePercent(value, 0, 100, 0);
+        } else {
+            GamepadBind(&harness_game_config.bindings, name, value);
+        }
     } else if (MATCH("General", "CdCheck")) {
         harness_game_config.enable_cd_check = (value[0] == '1');
     } else if (MATCH("General", "GoreCheck")) {

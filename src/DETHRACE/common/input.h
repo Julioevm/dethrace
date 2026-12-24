@@ -59,6 +59,8 @@ int OldKeyIsDown(int pKey_index);
 
 int KeyIsDown(int pKey_index);
 
+unsigned int ReadGamepadMenu(void);
+
 void WaitForNoKeys(void);
 
 void WaitForAKey(void);

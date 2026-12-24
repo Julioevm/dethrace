@@ -4,6 +4,7 @@
 #include "globvars.h"
 #include "grafdata.h"
 #include "graphics.h"
+#include "harness/hooks.h"
 #include "harness/trace.h"
 #include "input.h"
 #include "loading.h"
@@ -171,6 +172,52 @@ void EnableChoice(int pChoice) {
     }
 }
 
+static br_colour MenuPromptColour(void) {
+    int i, best = 255, brightness = 0;
+    const tU8* palette = (const tU8*)gCurrent_palette_pixels;
+    if (gBack_screen->type == BR_PMT_RGB_565) {
+        return 0xffff;
+    }
+    if (palette) {
+        for (i = 1; i < 256; ++i) {
+            int candidate = palette[4 * i] + palette[4 * i + 1] + palette[4 * i + 2];
+            if (candidate > brightness) {
+                brightness = candidate;
+                best = i;
+            }
+        }
+    }
+    return best;
+}
+
+static void SwapWithInputPrompt(br_pixelmap** backing, int confirm, int back) {
+    const char* text = gHarness_platform.GetMenuPrompt ? gHarness_platform.GetMenuPrompt(confirm, back) : NULL;
+    if (text) {
+        int width = gBack_screen->width;
+        br_font* font = width > 320 ? BrFontProp7x9 : BrFontProp4x6;
+        int height = font->glyph_y + 2;
+        int y = gBack_screen->height - height;
+        int text_width = BrPixelmapTextWidth(gBack_screen, font, (char*)text);
+        if (*backing && ((*backing)->width != width || (*backing)->height != height || (*backing)->type != gBack_screen->type)) {
+            BrPixelmapFree(*backing);
+            *backing = NULL;
+        }
+        if (!*backing) {
+            *backing = BrPixelmapAllocate(gBack_screen->type, width, height, NULL, 0);
+        }
+        if (*backing && y >= 0 && text_width + 4 <= width) {
+            int left = (width - text_width) / 2;
+            BrPixelmapRectangleCopy(*backing, 0, 0, gBack_screen, 0, y, width, height);
+            BrPixelmapRectangleFill(gBack_screen, left - 2, y, text_width + 4, height, 0);
+            BrPixelmapText(gBack_screen, left, y + 1, MenuPromptColour(), font, (char*)text);
+            PDScreenBufferSwap(0);
+            BrPixelmapRectangleCopy(gBack_screen, 0, y, *backing, 0, 0, width, height);
+            return;
+        }
+    }
+    PDScreenBufferSwap(0);
+}
+
 // IDA: int __usercall DoInterfaceScreen@<EAX>(tInterface_spec *pSpec@<EAX>, int pOptions@<EDX>, int pCurrent_choice@<EBX>)
 // FUNCTION: CARM95 0x004736cc
 int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice) {
@@ -194,6 +241,8 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
     int last_mouse_down;
     int defeat_mode_change; //
     int selection_changed;  //
+    unsigned int pad_actions;
+    br_pixelmap* prompt_backing = NULL;
     char the_str[256];
     tU32 last_press; //
     tU32 last_left_press;
@@ -212,6 +261,9 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
     mouse_in_somewhere = 0;
     copy_areas = NULL;
 #endif
+    if (gHarness_platform.StopGamepadRumble) {
+        gHarness_platform.StopGamepadRumble();
+    }
     entry_status = gProgram_state.prog_status;
     last_press = 0;
     last_left_press = 0;
@@ -288,14 +340,15 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
         last_choice = gCurrent_choice;
         last_mode = gCurrent_mode;
         PollKeys();
+        pad_actions = ReadGamepadMenu();
         EdgeTriggerModeOff();
         key2 = PDAnyKeyDown();
-        if (key2 != -1 && key2 != KEY_CAPSLOCK) {
+        if ((key2 != -1 && key2 != KEY_CAPSLOCK) || pad_actions) {
             gMouse_in_use = 0;
             ResetInterfaceTimeout();
         }
         EdgeTriggerModeOn();
-        if ((gTyping_slot < 0 || gAlways_typing) && (PDKeyDown(KEY_LEFT) || PDKeyDown(KEY_KP_4) || the_key == KEY_LEFT)) {
+        if ((gTyping_slot < 0 || gAlways_typing) && (PDKeyDown(KEY_LEFT) || PDKeyDown(KEY_KP_4) || the_key == KEY_LEFT || (pad_actions & kMenuLeft))) {
             the_key = -1;
             if (pSpec->move_left_delta[gCurrent_mode] != 0) {
                 gCurrent_choice += pSpec->move_left_delta[gCurrent_mode];
@@ -316,7 +369,7 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
                 gCurrent_mode = pSpec->move_left_new_mode[gCurrent_mode];
             }
         }
-        if ((gTyping_slot < 0 || gAlways_typing) && (PDKeyDown(KEY_RIGHT) || PDKeyDown(KEY_KP_6) || the_key == KEY_RIGHT)) {
+        if ((gTyping_slot < 0 || gAlways_typing) && (PDKeyDown(KEY_RIGHT) || PDKeyDown(KEY_KP_6) || the_key == KEY_RIGHT || (pad_actions & kMenuRight))) {
             the_key = -1;
             if (pSpec->move_right_delta[gCurrent_mode] != 0) {
                 gCurrent_choice += pSpec->move_right_delta[gCurrent_mode];
@@ -337,7 +390,7 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
                 gCurrent_mode = pSpec->move_right_new_mode[gCurrent_mode];
             }
         }
-        if (PDKeyDown(KEY_UP) || PDKeyDown(KEY_KP_8) || the_key == KEY_UP) {
+        if (PDKeyDown(KEY_UP) || PDKeyDown(KEY_KP_8) || the_key == KEY_UP || (pad_actions & kMenuUp)) {
             the_key = -1;
             if (pSpec->move_up_delta[gCurrent_mode] != 0) {
                 gCurrent_choice += pSpec->move_up_delta[gCurrent_mode];
@@ -358,7 +411,7 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
                 gCurrent_mode = pSpec->move_up_new_mode[gCurrent_mode];
             }
         }
-        if (PDKeyDown(KEY_DOWN) || PDKeyDown(KEY_KP_2) || the_key == KEY_DOWN) {
+        if (PDKeyDown(KEY_DOWN) || PDKeyDown(KEY_KP_2) || the_key == KEY_DOWN || (pad_actions & kMenuDown)) {
             the_key = -1;
             if (pSpec->move_down_delta[gCurrent_mode] != 0) {
                 gCurrent_choice += pSpec->move_down_delta[gCurrent_mode];
@@ -406,7 +459,7 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
         if (DoMouseCursor() || EitherMouseButtonDown()) {
             ResetInterfaceTimeout();
         }
-        PDScreenBufferSwap(0);
+        SwapWithInputPrompt(&prompt_backing, pSpec->go_ahead_allowed[gCurrent_mode], pSpec->escape_allowed[gCurrent_mode]);
         if (gMouse_in_use && !selection_changed) {
             GetMousePosition(&x_coord, &y_coord);
             new_mouse_down = EitherMouseButtonDown();
@@ -444,7 +497,7 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
             }
         }
 
-        if (PDKeyDown(KEY_RETURN) || PDKeyDown(KEY_KP_ENTER) || (gTyping_slot < 0 && PDKeyDown(KEY_SPACE)) || (gMouse_in_use && mouse_in_somewhere && mouse_down)) {
+        if ((pad_actions & kMenuConfirm) || PDKeyDown(KEY_RETURN) || PDKeyDown(KEY_KP_ENTER) || (gTyping_slot < 0 && PDKeyDown(KEY_SPACE)) || (gMouse_in_use && mouse_in_somewhere && mouse_down)) {
             DRS3StartSound(gEffects_outlet, 3004);
             go_ahead = pSpec->go_ahead_allowed[gCurrent_mode];
             if (pSpec->go_ahead_proc[gCurrent_mode]) {
@@ -453,7 +506,7 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
         } else {
             go_ahead = 0;
         }
-        if (PDKeyDown(KEY_ESCAPE)) {
+        if ((pad_actions & kMenuBack) || ((pad_actions & kMenuPause) && gProgram_state.racing) || PDKeyDown(KEY_ESCAPE)) {
             DRS3StartSound(gEffects_outlet, 3005);
             escaped = pSpec->escape_allowed[gCurrent_mode];
             if (pSpec->escape_proc[gCurrent_mode] != NULL) {
@@ -529,6 +582,9 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
         BrMemFree(copy_areas);
     }
 
+    if (prompt_backing) {
+        BrPixelmapFree(prompt_backing);
+    }
     RemoveTransientBitmaps(1);
     FlushFlicQueue();
     for (i = 0; i < pSpec->number_of_button_flics; i++) {

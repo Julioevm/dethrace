@@ -34,10 +34,11 @@ Keep the original experience available. Each enhancement should have a launcher 
 
 Automated layout checks cover all three resolutions. The Linux demo smoke test covers chase, cockpit and map views.
 
-## 5. Controller support
+## 5. Controller support · Implemented, awaiting playtesting
 
-- [ ] Navigate menus, pause, confirm and go back using a controller. Show prompts for the active device and retain keyboard fallback.
-- [ ] Add adjustable vibration for impacts, terrain and traction loss. Stop feedback on pause, focus loss and disconnect.
+- [x] Navigate menus, pause, confirm and go back using a controller. Show prompts for the active device and retain keyboard fallback.
+- [x] Add adjustable vibration for impacts, terrain and traction loss. Stop feedback on pause, focus loss and disconnect.
+- [ ] Playtest input prompts and tune vibration strengths with physical controllers.
 
 ## 6. Vehicle physics
 

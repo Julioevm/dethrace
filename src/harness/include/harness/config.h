@@ -56,6 +56,8 @@ typedef struct tHarness_game_config {
     int chase_orbit;
     int chase_fixed_fov;
     tDriveBindings bindings;
+    int controller_navigation;
+    tGamepadVibration vibration;
     float steering_sensitivity;
     float self_centring_speed;
     float fps;

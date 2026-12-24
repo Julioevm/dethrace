@@ -562,9 +562,54 @@ int MungeRaceFinished(void) {
         } else {
             gRace_finished -= gFrame_period;
         }
-        return PDKeyDown(KEY_RETURN) || PDKeyDown(KEY_KP_ENTER);
+        return PDKeyDown(KEY_RETURN) || PDKeyDown(KEY_KP_ENTER)
+            || (gHarness_platform.GetGamepadMenuHeld && (gHarness_platform.GetGamepadMenuHeld() & kMenuConfirm));
     }
     return 0;
+}
+
+static void StopRaceVibration(void) {
+    TakePlayerImpact();
+    if (gHarness_platform.StopGamepadRumble) {
+        gHarness_platform.StopGamepadRumble();
+    }
+}
+
+static void UpdateRaceVibration(void) {
+    const tGamepadVibration* settings = &harness_game_config.vibration;
+    const tCar_spec* car = &gProgram_state.current_car;
+    float impact = TakePlayerImpact();
+    float speed, motion, terrain, traction;
+    int wheel, contact_count;
+
+    if (!gHarness_platform.UpdateGamepadRumble || (!settings->impact && !settings->terrain && !settings->traction)) {
+        return;
+    }
+    if (gCountdown || gWait_for_it || gMap_mode || gAction_replay_mode || gRace_finished
+        || gFreeze_mechanics || gProgram_state.prog_status != eProg_game_ongoing || gEntering_message
+        || gNet_mode != eNet_mode_none || car->knackered) {
+        StopRaceVibration();
+        return;
+    }
+
+    speed = (float)fabs(car->speedo_speed) * WORLD_SCALE * 2250.f; // mph, as on the speedometer
+    motion = MIN(1.f, MAX(0.f, (speed - 4.f) / 30.f));
+    terrain = 0.f;
+    contact_count = 0;
+    for (wheel = 0; settings->terrain && wheel < 4; ++wheel) {
+        int material = car->material_index[wheel];
+        if (car->oldd[wheel] < car->susp_height[wheel / 2]
+            && material >= 0 && material < COUNT_OF(gCurrent_race.material_modifiers)) {
+            terrain += gCurrent_race.material_modifiers[material].bumpiness;
+            ++contact_count;
+        }
+    }
+    if (contact_count) {
+        terrain = MIN(1.f, terrain / contact_count) * motion;
+    }
+    traction = car->number_of_wheels_on_ground && car->wheel_slip ? motion : 0.f;
+    impact = MIN(1.f, MAX(0.f, (impact - .5f) / 5.f));
+    gHarness_platform.UpdateGamepadRumble(impact, terrain, traction);
 }
 
 // IDA: tRace_result __cdecl MainGameLoop()
@@ -577,7 +622,9 @@ tRace_result MainGameLoop(void) {
     int tried_to_allocate_AR;
     int i;
     int bonus;
+    unsigned int pad_actions;
 
+    StopRaceVibration();
     tried_to_allocate_AR = 0;
     gCar_to_view = &gProgram_state.current_car;
     gOld_camera_time = 0;
@@ -708,7 +755,9 @@ tRace_result MainGameLoop(void) {
             EnsurePaletteUp();
         }
         DoNetGameManagement();
-        if (KeyIsDown(KEYMAP_ESCAPE) && !gEntering_message) {
+        pad_actions = ReadGamepadMenu();
+        if ((KeyIsDown(KEYMAP_ESCAPE) || (pad_actions & kMenuPause)) && !gEntering_message) {
+            StopRaceVibration();
             WaitForNoKeys();
             if (gAction_replay_mode) {
                 ToggleReplay();
@@ -727,6 +776,7 @@ tRace_result MainGameLoop(void) {
         } else {
             PollActionReplayControls(gFrame_period);
         }
+        UpdateRaceVibration();
         if (!gAction_replay_mode && gKnobbled_frame_period) {
             while (GetTotalTime() - frame_start_time < gKnobbled_frame_period) {
                 ;
@@ -747,6 +797,7 @@ tRace_result MainGameLoop(void) {
         && !MungeRaceFinished()
         && !gAbandon_game
         && !gHost_abandon_game);
+    StopRaceVibration();
     PrintMemoryDump(0, "JUST EXITED MAINLOOP");
     FadePaletteDown();
     ClearEntireScreen();

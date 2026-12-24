@@ -83,6 +83,10 @@ Orbit = 1
 FixedFOV = 0
 
 [Controller]
+MenuNavigation = 1
+ImpactVibration = 0
+TerrainVibration = 0
+TractionVibration = 0
 Steer = LeftX
 Accelerate = RightTrigger
 Brake = LeftTrigger
@@ -173,9 +177,11 @@ The mode runs vehicle physics every 20 ms and takes precedence over `PhysicsPerF
 
 ### Controller support
 
-With modern handling enabled, Dethrace automatically uses the first recognized gamepad for single-player driving. You can connect or disconnect it during a race. Keyboard controls stay active and take priority for the same steering or pedal input. Use the keyboard for menus.
+Dethrace uses the first recognized gamepad. Use the D-pad or left stick to move through menus, the bottom face button to confirm, and the right face button to go back. Press Start (Menu or Options on some controllers) to open the pause menu or return from it. Menu prompts follow keyboard, mouse, or controller input and use the controller's button labels when available. Text entry still uses the keyboard. Use **Controller → Controller menu navigation** in the launcher or set `MenuNavigation = 0` to disable these shortcuts.
 
-The default mapping is shown below. In `[Controller]`, use `LeftX` or `RightX` for steering. Other actions accept `LeftTrigger`, `RightTrigger`, `South`, `East`, `West`, `North`, `LeftShoulder`, `RightShoulder`, `LeftStick` or `RightStick` (clicks), `Up`, `Down`, `Left`, `Right` (D-pad), `Back`, `Start` or `Guide`. Any action accepts `None`. Names are case-sensitive.
+Enable Modern handling for single-player analog driving. You can connect or disconnect a gamepad during a race. Keyboard controls stay active and take priority for the same steering or pedal input.
+
+The default driving mapping is shown below. In `[Controller]`, use `LeftX` or `RightX` for steering. Other actions accept `LeftTrigger`, `RightTrigger`, `South`, `East`, `West`, `North`, `LeftShoulder`, `RightShoulder`, `LeftStick` or `RightStick` (clicks), `Up`, `Down`, `Left`, `Right` (D-pad), `Back`, `Start` or `Guide`. Any action accepts `None`. Names are case-sensitive.
 
 | Control | Action |
 | --- | --- |
@@ -187,6 +193,12 @@ The default mapping is shown below. In `[Controller]`, use `LeftX` or `RightX` f
 | Left face button (X / Square) | Shift down / disable traction control under throttle |
 
 Steering ignores the first 12.5% of stick travel and the triggers ignore about 3% of travel. The remaining range scales linearly to full input.
+
+### Controller vibration
+
+Use the launcher's **Vibration** tab to set independent strengths from 0 to 100. In `[Controller]`, `ImpactVibration` follows collisions, `TerrainVibration` follows rough surfaces under the wheels, and `TractionVibration` follows wheel slip. Each effect defaults to 0 (off).
+
+Feedback requires a gamepad with rumble support and active controller input in a single-player race. It stops on pause, focus loss or disconnect, and stays off during replays and map view.
 
 ## Order of precedence for game directory detection:
 1. Directory pointed to by DefaultGame

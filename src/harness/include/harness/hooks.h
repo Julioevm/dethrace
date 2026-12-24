@@ -50,6 +50,11 @@ typedef struct tHarness_platform {
 
     // Optional. Leave the zero-initialized state untouched when unavailable.
     void (*GetGamepadState)(tHarness_gamepad* state);
+    unsigned int (*GetGamepadMenuActions)(void);
+    unsigned int (*GetGamepadMenuHeld)(void);
+    const char* (*GetMenuPrompt)(int confirm, int back);
+    void (*UpdateGamepadRumble)(float impact, float terrain, float traction);
+    void (*StopGamepadRumble)(void);
 
     // Sleep
     void (*Sleep)(br_uint_32 dwMilliseconds);

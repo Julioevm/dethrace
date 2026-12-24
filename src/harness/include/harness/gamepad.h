@@ -33,4 +33,41 @@ typedef struct tHarness_gamepad {
 
 void GamepadPoll(const tDriveBindings* bindings, int (*read_input)(tDriveInput), tHarness_gamepad* state);
 
+enum {
+    kMenuUp = 1u << 0,
+    kMenuDown = 1u << 1,
+    kMenuLeft = 1u << 2,
+    kMenuRight = 1u << 3,
+    kMenuConfirm = 1u << 4,
+    kMenuBack = 1u << 5,
+    kMenuPause = 1u << 6,
+    kMenuDirections = kMenuUp | kMenuDown | kMenuLeft | kMenuRight,
+    kMenuButtons = kMenuConfirm | kMenuBack | kMenuPause,
+};
+
+typedef struct {
+    unsigned int held;
+    unsigned int blocked;
+    unsigned int pressed;
+    unsigned int last_direction_time;
+    unsigned int repeat_delay;
+} tGamepadMenu;
+
+void GamepadMenuReset(tGamepadMenu* menu, unsigned int held);
+void GamepadMenuUpdate(tGamepadMenu* menu, unsigned int held, unsigned int now);
+unsigned int GamepadMenuActions(tGamepadMenu* menu, unsigned int now);
+
+typedef struct {
+    int impact;
+    int terrain;
+    int traction;
+} tGamepadVibration;
+
+typedef struct {
+    unsigned short low;
+    unsigned short high;
+} tGamepadMotors;
+
+tGamepadMotors GamepadRumbleMix(const tGamepadVibration* settings, float impact, float terrain, float traction);
+
 #endif

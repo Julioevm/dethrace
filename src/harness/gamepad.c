@@ -40,3 +40,44 @@ void GamepadPoll(const tDriveBindings* bindings, int (*read_input)(tDriveInput),
     state->horn = read_input(inputs[kHorn]) > 1024;
     state->change_down = read_input(inputs[kShiftDown]) > 1024;
 }
+
+void GamepadMenuReset(tGamepadMenu* menu, unsigned int held) {
+    memset(menu, 0, sizeof(*menu));
+    menu->blocked = held;
+}
+
+void GamepadMenuUpdate(tGamepadMenu* menu, unsigned int held, unsigned int now) {
+    menu->blocked &= held;
+    held &= ~menu->blocked;
+    if ((held ^ menu->held) & kMenuDirections) {
+        menu->last_direction_time = now;
+        menu->repeat_delay = 350;
+    }
+    menu->pressed |= held & ~menu->held;
+    menu->held = held;
+}
+
+unsigned int GamepadMenuActions(tGamepadMenu* menu, unsigned int now) {
+    unsigned int actions = menu->pressed;
+    menu->pressed = 0;
+    if ((menu->held & kMenuDirections) && now - menu->last_direction_time >= menu->repeat_delay) {
+        actions |= menu->held & kMenuDirections;
+        menu->last_direction_time = now;
+        menu->repeat_delay = 110;
+    }
+    return actions;
+}
+
+static float unit_strength(float value) {
+    return value > 0.f ? (value < 1.f ? value : 1.f) : 0.f;
+}
+
+tGamepadMotors GamepadRumbleMix(const tGamepadVibration* settings, float impact, float terrain, float traction) {
+    tGamepadMotors motors;
+    impact = unit_strength(impact) * settings->impact / 100.f;
+    terrain = unit_strength(terrain) * settings->terrain / 100.f;
+    traction = unit_strength(traction) * settings->traction / 100.f;
+    motors.low = (unsigned short)(65535.f * unit_strength(impact + .38f * terrain + .08f * traction));
+    motors.high = (unsigned short)(65535.f * unit_strength(.63f * impact + .23f * terrain + .52f * traction));
+    return motors;
+}

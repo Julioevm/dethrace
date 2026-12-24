@@ -3,6 +3,7 @@
 #endif
 #include <assert.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <SDL3/SDL.h>
 
@@ -45,6 +46,106 @@ static void push_key(SDL_WindowID window_id, Uint32 type, SDL_Scancode scancode,
     assert(SDL_PushEvent(&event));
 }
 
+typedef struct {
+    Uint16 low, high;
+} tRumbleProbe;
+
+static bool SDLCALL record_rumble(void* userdata, Uint16 low, Uint16 high) {
+    tRumbleProbe* probe = userdata;
+    probe->low = low;
+    probe->high = high;
+    return true;
+}
+
+static void send_focus(tHarness_platform* platform, SDL_WindowID window_id, bool focused) {
+    SDL_Event event = { 0 };
+    event.window.type = focused ? SDL_EVENT_WINDOW_FOCUS_GAINED : SDL_EVENT_WINDOW_FOCUS_LOST;
+    event.window.windowID = window_id;
+    assert(SDL_PushEvent(&event));
+    platform->ProcessWindowMessages();
+}
+
+static void press_button(tHarness_platform* platform, SDL_Joystick* joystick, SDL_GamepadButton button, bool down) {
+    assert(SDL_SetJoystickVirtualButton(joystick, button, down));
+    SDL_UpdateJoysticks();
+    platform->ProcessWindowMessages();
+}
+
+static void check_virtual_gamepad(tHarness_platform* platform, SDL_WindowID window_id) {
+    tRumbleProbe probe = { 0 };
+    SDL_VirtualJoystickDesc descriptor;
+    SDL_INIT_INTERFACE(&descriptor);
+    descriptor.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    descriptor.naxes = 2;
+    descriptor.nbuttons = SDL_GAMEPAD_BUTTON_DPAD_RIGHT + 1;
+    descriptor.userdata = &probe;
+    descriptor.Rumble = record_rumble;
+    SDL_JoystickID gamepad_id = SDL_AttachVirtualJoystick(&descriptor);
+    assert(gamepad_id);
+    platform->ProcessWindowMessages();
+    SDL_Gamepad* controller = SDL_GetGamepadFromID(gamepad_id);
+    assert(controller);
+    SDL_Joystick* joystick = SDL_GetGamepadJoystick(controller);
+    assert(joystick);
+
+    send_focus(platform, window_id, true);
+    assert(strstr(platform->GetMenuPrompt(1, 1), "ENTER"));
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    assert(platform->GetGamepadMenuActions() == kMenuConfirm);
+    assert(platform->GetGamepadMenuHeld() == kMenuConfirm);
+    assert(!strstr(platform->GetMenuPrompt(1, 1), "ENTER"));
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_EAST, true);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_EAST, false);
+    assert(platform->GetGamepadMenuActions() == kMenuBack);
+
+    assert(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTY, -22000));
+    SDL_UpdateJoysticks();
+    platform->ProcessWindowMessages();
+    assert(platform->GetGamepadMenuActions() == kMenuUp);
+    assert(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTY, 0));
+    SDL_UpdateJoysticks();
+    platform->ProcessWindowMessages();
+
+    harness_game_config.vibration.impact = 50;
+    platform->UpdateGamepadRumble(1.f, 0.f, 0.f);
+    assert(probe.low == 32767 && probe.high > 0);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_START, true);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_START, false);
+    assert(platform->GetGamepadMenuActions() == kMenuPause);
+    platform->StopGamepadRumble();
+    assert(!probe.low && !probe.high);
+
+    platform->UpdateGamepadRumble(1.f, 0.f, 0.f);
+    assert(probe.low > 0);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    send_focus(platform, window_id, false);
+    assert(!probe.low && !probe.high);
+    assert(!platform->GetGamepadMenuActions());
+    assert(!platform->GetGamepadMenuHeld());
+    platform->UpdateGamepadRumble(1.f, 0.f, 0.f);
+    assert(!probe.low && !probe.high);
+    send_focus(platform, window_id, true);
+    assert(!platform->GetGamepadMenuActions());
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_SOUTH, false);
+
+    push_key(window_id, SDL_EVENT_KEY_DOWN, SDL_SCANCODE_ESCAPE, SDLK_ESCAPE, 0);
+    platform->ProcessWindowMessages();
+    assert(strstr(platform->GetMenuPrompt(1, 1), "ENTER"));
+    push_key(window_id, SDL_EVENT_KEY_UP, SDL_SCANCODE_ESCAPE, SDLK_ESCAPE, 0);
+    platform->ProcessWindowMessages();
+
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true);
+    assert(platform->GetGamepadMenuActions() == kMenuRight);
+    platform->UpdateGamepadRumble(1.f, 0.f, 0.f);
+    assert(probe.low > 0);
+    assert(SDL_DetachVirtualJoystick(gamepad_id));
+    platform->ProcessWindowMessages();
+    assert(!SDL_GetGamepadFromID(gamepad_id));
+    assert(!platform->GetGamepadMenuActions() && !platform->GetGamepadMenuHeld());
+    assert(strstr(platform->GetMenuPrompt(1, 1), "ENTER"));
+}
+
 int main(void) {
     static unsigned char classic_pixels[320 * 200], scene_pixels[1280 * 720];
     br_pixelmap classic = { 0 };
@@ -61,6 +162,8 @@ int main(void) {
 
     DisplayResolution(&harness_game_config.display, "1280x720");
     harness_game_config.modern_handling = 1;
+    harness_game_config.controller_navigation = 1;
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     assert(SDL3_bootstrap.init(&platform) == 0);
     platform.CreateWindow_("SDL 3 smoke test", classic.width, classic.height, eWindow_type_software);
     assert(harness_game_config.display.scene_enabled);
@@ -113,20 +216,9 @@ int main(void) {
     assert(gamepads);
     SDL_free(gamepads);
 
-    SDL_VirtualJoystickDesc joystick;
-    SDL_INIT_INTERFACE(&joystick);
-    joystick.type = SDL_JOYSTICK_TYPE_GAMEPAD;
-    joystick.naxes = 1;
-    joystick.nbuttons = 1;
-    SDL_JoystickID gamepad_id = SDL_AttachVirtualJoystick(&joystick);
-    assert(gamepad_id);
-    platform.ProcessWindowMessages();
     if (connected_gamepads == 0) {
-        assert(SDL_GetGamepadFromID(gamepad_id));
+        check_virtual_gamepad(&platform, window_id);
     }
-    assert(SDL_DetachVirtualJoystick(gamepad_id));
-    platform.ProcessWindowMessages();
-    assert(!SDL_GetGamepadFromID(gamepad_id));
 
     platform.DestroyWindow();
     assert(!SDL_WasInit(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD));

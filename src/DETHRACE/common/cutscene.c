@@ -123,7 +123,7 @@ void PlaySmackerFile(char* pSmack_name) {
                 PDScreenBufferSwap(0);
 
                 do {
-                    fuck_off = AnyKeyDown() || EitherMouseButtonDown();
+                    fuck_off = AnyKeyDown() || EitherMouseButtonDown() || (ReadGamepadMenu() & kMenuButtons);
                 } while (!fuck_off && SmackWait(smk));
                 if (fuck_off) {
                     break;

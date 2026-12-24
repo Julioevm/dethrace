@@ -343,13 +343,26 @@ int KeyIsDown(int pKey_index) {
     }
 }
 
+unsigned int ReadGamepadMenu(void) {
+    return gHarness_platform.GetGamepadMenuActions ? gHarness_platform.GetGamepadMenuActions() : 0;
+}
+
+static int MenuButtonHeld(void) {
+    if (!gHarness_platform.GetGamepadMenuHeld) {
+        return 0;
+    }
+    PDServiceSystem(0);
+    return (gHarness_platform.GetGamepadMenuHeld() & kMenuButtons) != 0;
+}
+
 // IDA: void __cdecl WaitForNoKeys()
 // FUNCTION: CARM95 0x0047232b
 void WaitForNoKeys(void) {
 
     do {
         CheckQuit();
-    } while (AnyKeyDown() || EitherMouseButtonDown());
+    } while (AnyKeyDown() || EitherMouseButtonDown() || MenuButtonHeld());
+    ReadGamepadMenu();
     CheckQuit();
 }
 
@@ -358,7 +371,8 @@ void WaitForNoKeys(void) {
 void WaitForAKey(void) {
     do {
         CheckQuit();
-    } while (!AnyKeyDown() && !EitherMouseButtonDown());
+    } while (!AnyKeyDown() && !EitherMouseButtonDown() && !MenuButtonHeld()
+        && !(ReadGamepadMenu() & kMenuButtons));
     CheckQuit();
     WaitForNoKeys();
 }

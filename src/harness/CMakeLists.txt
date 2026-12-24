@@ -86,6 +86,8 @@ endif()
 if(NOT MSVC_42_FOR_RECCMP)
     target_sources(harness PRIVATE
         platforms/sdl3.c
+        platforms/sdl3_gamepad.c
+        platforms/sdl3_gamepad.h
         platforms/sdl3_scancode_map.h
         platforms/sdl3_hud.c
         platforms/sdl3_hud.h

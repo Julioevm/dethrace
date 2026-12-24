@@ -6,6 +6,7 @@
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/trace.h"
+#include "sdl3_gamepad.h"
 #include "sdl3_hud.h"
 #include "sdl3_scancode_map.h"
 
@@ -170,52 +171,6 @@ static int SDL3_Harness_SetWindowPos(void* hWnd, int x, int y, int nWidth, int n
     return 0;
 }
 
-static SDL_Gamepad* gamepad;
-
-static void CloseGamepad(void) {
-    if (gamepad) {
-        SDL_CloseGamepad(gamepad);
-        gamepad = NULL;
-    }
-}
-
-static void RefreshGamepad(void) {
-    if (gamepad && SDL_GamepadConnected(gamepad)) {
-        return;
-    }
-    CloseGamepad();
-    int count = 0;
-    SDL_JoystickID* ids = SDL_GetGamepads(&count);
-    for (int i = 0; ids && i < count && !gamepad; ++i) {
-        gamepad = SDL_OpenGamepad(ids[i]);
-    }
-    SDL_free(ids);
-}
-
-static int ReadGamepadInput(tDriveInput input) {
-    switch (input) {
-    case kUnbound:
-        return 0;
-    case kLeftX:
-        return SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
-    case kRightX:
-        return SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX);
-    case kLeftTrigger:
-        return SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
-    case kRightTrigger:
-        return SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
-    default:
-        return SDL_GetGamepadButton(gamepad, (SDL_GamepadButton)input) ? 32767 : 0;
-    }
-}
-
-static void SDL3_Harness_GetGamepadState(tHarness_gamepad* state) {
-    if (!gamepad || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS)) {
-        return;
-    }
-    GamepadPoll(&harness_game_config.bindings, ReadGamepadInput, state);
-}
-
 static void SDL3_Harness_DestroyWindow(void) {
     if (gl_context) {
         SDL_GL_DestroyContext(gl_context);
@@ -233,7 +188,8 @@ static void SDL3_Harness_DestroyWindow(void) {
     if (window != NULL) {
         SDL_DestroyWindow(window);
     }
-    CloseGamepad();
+    SDL3_GamepadClose();
+    SDL3_GamepadFocus(false);
     SDL_Quit();
     window = NULL;
     memset(key_state, 0, sizeof(key_state));
@@ -251,12 +207,42 @@ static void SDL3_Harness_ProcessWindowMessages(void) {
         switch (event.type) {
         case SDL_EVENT_GAMEPAD_ADDED:
         case SDL_EVENT_GAMEPAD_REMOVED:
-            RefreshGamepad();
+            SDL3_GamepadRefresh();
+            break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+            SDL3_GamepadEvent(&event);
+            break;
+        case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            if (event.window.windowID == SDL_GetWindowID(window)) {
+                SDL3_GamepadFocus(event.type == SDL_EVENT_WINDOW_FOCUS_GAINED);
+                if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+                    memset(key_state, 0, sizeof(key_state));
+                    if (gKeyHandler_func) {
+                        gKeyHandler_func();
+                    }
+                }
+            }
+            break;
+        case SDL_EVENT_MOUSE_MOTION:
+            if (event.motion.windowID == SDL_GetWindowID(window) && (event.motion.xrel || event.motion.yrel)) {
+                SDL3_GamepadKeyboardOrMouseUsed();
+            }
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            if (event.button.windowID == SDL_GetWindowID(window)) {
+                SDL3_GamepadKeyboardOrMouseUsed();
+            }
             break;
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP:
             if (event.key.windowID != SDL_GetWindowID(window)) {
                 continue;
+            }
+            if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+                SDL3_GamepadKeyboardOrMouseUsed();
             }
             if (event.key.key == SDLK_RETURN) {
                 if (event.key.type == SDL_EVENT_KEY_DOWN) {
@@ -370,11 +356,6 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         LOG_PANIC2("SDL_INIT_VIDEO error: %s", SDL_GetError());
     }
-    if ((harness_game_config.modern_handling
-            || (harness_game_config.chase_preset != eChaseClassic && harness_game_config.chase_orbit))
-        && SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
-        RefreshGamepad();
-    }
 
     options->scene_enabled = 0;
     bounds = display_bounds();
@@ -454,6 +435,13 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         create_scene_texture();
     }
 
+    if ((harness_game_config.controller_navigation || harness_game_config.modern_handling
+            || harness_game_config.vibration.impact || harness_game_config.vibration.terrain || harness_game_config.vibration.traction
+            || (harness_game_config.chase_preset != eChaseClassic && harness_game_config.chase_orbit))
+        && SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {
+        SDL3_GamepadRefresh();
+    }
+    SDL3_GamepadFocus((SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0);
     SDL_HideCursor();
 
     viewport.x = 0;
@@ -524,7 +512,7 @@ static int SDL3_Harness_Platform_Init(tHarness_platform* platform) {
     platform->SetWindowPos = SDL3_Harness_SetWindowPos;
     platform->DestroyWindow = SDL3_Harness_DestroyWindow;
     platform->SetKeyHandler = SDL3_Harness_SetKeyHandler;
-    platform->GetGamepadState = SDL3_Harness_GetGamepadState;
+    SDL3_GamepadHooks(platform);
     platform->GetKeyboardState = SDL3_Harness_GetKeyboardState;
     platform->GetMousePosition = SDL3_Harness_GetMousePosition;
     platform->GetMouseButtons = SDL3_Harness_GetMouseButtons;

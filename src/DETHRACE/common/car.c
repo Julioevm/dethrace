@@ -2822,6 +2822,21 @@ void TranslateCar(tCollision_info* c, br_scalar dt) {
     c->car_master_actor->t.t.mat.m[3][2] = c->car_master_actor->t.t.mat.m[3][2] + t.v[2];
 }
 
+static float player_impact;
+
+static void RecordPlayerImpact(tCollision_info* car, const br_vector3* impulse) {
+    if (harness_game_config.vibration.impact && car == (tCollision_info*)&gProgram_state.current_car) {
+        float change = BrVector3Length(impulse);
+        player_impact = MAX(player_impact, change);
+    }
+}
+
+float TakePlayerImpact(void) {
+    float impact = player_impact;
+    player_impact = 0.f;
+    return impact;
+}
+
 // IDA: int __usercall CollCheck@<EAX>(tCollision_info *c@<EAX>, br_scalar dt)
 // FUNCTION: CARM95 0x0047f5d0
 int CollCheck(tCollision_info* c, br_scalar dt) {
@@ -3174,6 +3189,7 @@ int CollCheck(tCollision_info* c, br_scalar dt) {
                 }
             }
             BrVector3Accumulate(&c->v, &norm);
+            RecordPlayerImpact(c, &norm);
             if (c->driver >= eDriver_net_human) {
                 BrVector3Scale(&a, &a, gDefensive_powerup_factor[CAR(c)->power_up_levels[0]]);
             }
@@ -7271,6 +7287,7 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
     BrMatrix34ApplyV(&a, &f1, mat1);
     if (move_car1) {
         BrVector3Accumulate(&car1->v, &a);
+        RecordPlayerImpact(car1, &f1);
     }
     CrushAndDamageCar(CAR(car1), &pos1, &f1, CAR(car2));
     if ((car1->infinite_mass & 0x100) != 0) {
@@ -7291,6 +7308,7 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
     BrMatrix34ApplyV(&a, &f2, mat2);
     if (move_car2) {
         BrVector3Accumulate(&car2->v, &a);
+        RecordPlayerImpact(car2, &f2);
     }
     CrushAndDamageCar(CAR(car2), &pos2, &f2, CAR(car1));
     if ((car2->infinite_mass & 0x100) != 0) {
