@@ -1,6 +1,11 @@
 // car.c + stuff.c
 
 #include "car.h"
+#ifdef DETHRACE_CIRCUIT
+#include "circuit/circuit.h"
+#else
+#define gCircuitActive 0
+#endif
 #include "brender.h"
 #include "brucetrk.h"
 #include "car.h"
@@ -23,6 +28,7 @@
 #include "opponent.h"
 #include "pd/sys.h"
 #include "pedestrn.h"
+#include "vehicle_physics.h"
 #include "piping.h"
 #include "pratcam.h"
 #include "raycast.h"
@@ -233,7 +239,11 @@ tU32 gMechanics_time_sync;
 int gNum_cars_and_non_cars;
 
 #define MAX_PHYSICS_CATCHUP_MS (5 * PHYSICS_STEP_TIME)
-#define MODERN_PHYSICS_STEP_TIME 20
+
+int ModernPhysicsStepEnabled(void) {
+    return UseModernPhysicsStep(gNet_mode == eNet_mode_none, harness_game_config.modern_handling,
+        harness_game_config.suspension_damping, harness_game_config.collision_response);
+}
 
 int ModernHandlingEnabled(void) {
     return harness_game_config.modern_handling && gNet_mode == eNet_mode_none;
@@ -1136,6 +1146,10 @@ void PrepareCars(tU32 pFrame_start_time) {
     }
 }
 
+static br_scalar HorizontalSpeed(const tCar_spec* car) {
+    return BR_LENGTH2(car->v.v[0], car->v.v[2]) / (WORLD_SCALE * 1000.0f);
+}
+
 // IDA: void __usercall FinishCars(tU32 pLast_frame_time@<EAX>, tU32 pTime@<EDX>)
 // FUNCTION: CARM95 0x00477d38
 void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
@@ -1159,7 +1173,7 @@ void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
         BrVector3InvScale(&car->velocity_car_space, &car->velocity_car_space, WORLD_SCALE * 1000.0f);
         BrVector3InvScale(&car->car_master_actor->t.t.translate.t, &car->car_master_actor->t.t.translate.t, WORLD_SCALE);
 
-        car->speed = BR_LENGTH2(car->v.v[0], car->v.v[2]) / (WORLD_SCALE * 1000.0f);
+        car->speed = HorizontalSpeed(car);
         BrVector3Negate(&minus_k, (br_vector3*)car->car_master_actor->t.t.mat.m[2]);
         if (car->speed > 0.0001f) {
             if (gLast_mechanics_time > pLast_frame_time && gCar_to_view == car) {
@@ -1352,9 +1366,9 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
     if (gNet_mode == eNet_mode_client) {
         ForceRebuildActiveCarList();
     }
-    time_step = ModernHandlingEnabled() ? MODERN_PHYSICS_STEP_TIME : PHYSICS_STEP_TIME;
+    time_step = ModernPhysicsStepEnabled() ? MODERN_PHYSICS_STEP_TIME : PHYSICS_STEP_TIME;
 #ifdef DETHRACE_FIX_BUGS
-    per_frame = !ModernHandlingEnabled() && harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME;
+    per_frame = !ModernPhysicsStepEnabled() && harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME;
     if (per_frame) {
         time_step = MAX(1, pTime_difference);
     }
@@ -1420,6 +1434,11 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
                 GetFacesInBox(car_info);
             }
             if (car->dt != 0.f) {
+                // A frame can contain several steps. CalcForce needs the speed
+                // at the start of this step for its low-speed stop check.
+                if (step_number > 1 && ModernPhysicsStepEnabled()) {
+                    car->speed = HorizontalSpeed(car);
+                }
                 MoveAndCollideCar(car, gDt);
             }
         }
@@ -1617,7 +1636,7 @@ void MoveAndCollideCar(tCar_spec* car, br_scalar dt) {
         TestAutoSpecialVolume(car_info);
     }
     MungeSpecialVolume(car_info);
-    if (car->driver >= 3) {
+    if (car->driver >= 3 || gCircuitActive) {
         if (car == &gProgram_state.current_car && ModernHandlingEnabled()) {
             ControlCarModern(car, dt);
         }
@@ -1676,7 +1695,7 @@ int CollideCarWithWall(tCollision_info* car, br_scalar dt) {
             TranslateCar(car, dt);
             GetFacesInBox(car);
         }
-        if (car->collision_flag) {
+        if (car->collision_flag && !gCircuitActive) {
             CrashEarnings(CAR(car), NULL);
         }
         BrMatrix34TApplyV(&car->velocity_car_space, &car->v, &car->oldmat);
@@ -2326,7 +2345,11 @@ void CalcForce(tCar_spec* c, br_scalar dt) {
             normnum++;
             d[n] -= c->wheel_dam_offset[n ^ 2] * WORLD_SCALE_D;
             force[n] = (c->sk[n >> 1] * (c->susp_height[n >> 1] - d[n]));
-            force[n] -= (c->sb[n >> 1] * ((d[n] - c->oldd[n]) / dt));
+            br_scalar travel_speed = (d[n] - c->oldd[n]) / dt;
+            if (harness_game_config.suspension_damping && gNet_mode == eNet_mode_none && c == &gProgram_state.current_car) {
+                travel_speed = DamperSpeed(travel_speed);
+            }
+            force[n] -= c->sb[n >> 1] * travel_speed;
             if (c->oldd[n] == c->susp_height[n >> 1] && BrVector3Dot(&c->v, &c->nor[n]) > -0.01f) {
                 if (force[n] > c->M * 10 * 2 / 4) {
                     d[n] = c->susp_height[n >> 1];
@@ -2383,7 +2406,11 @@ void CalcForce(tCar_spec* c, br_scalar dt) {
                 BrVector3Scale(&tv, (br_vector3*)mat->m[2], c->wpos[2].v[2]);
                 BrVector3Add(&tv, &tv, (br_vector3*)mat->m[3]);
                 BrVector3Scale(&b, &b, c->wpos[0].v[2] - c->wpos[2].v[2]);
-                findfloor(&tv, &b, norm, &ts2);
+                if (gCircuitActive) {
+                    FindFloorInBoxM(&tv, &b, norm, &ts2, (tCollision_info*)c);
+                } else {
+                    findfloor(&tv, &b, norm, &ts2);
+                }
                 if (ts2 > 1.0f) {
                     c->down_force_flag = 1;
                 }
@@ -3051,6 +3078,9 @@ int CollCheck(tCollision_info* c, br_scalar dt) {
             BrVector3Cross(&a, &c->omega, &r[i]);
             BrVector3Accumulate(&a, &c->velocity_car_space);
             d[i] = -(BrVector3Dot(&n[i], &a));
+            if (harness_game_config.collision_response && gNet_mode == eNet_mode_none && CAR(c) == &gProgram_state.current_car) {
+                d[i] = ImpactTarget(d[i], c->collision_flag);
+            }
             BrVector3Add(&a, &r[i], &c->cmpos);
             BrMatrix34ApplyP(&bb, &a, &mat_to_oldmat);
             BrVector3Sub(&bb, &bb, &a);
@@ -3190,6 +3220,10 @@ int CollCheck(tCollision_info* c, br_scalar dt) {
             }
             BrVector3Accumulate(&c->v, &norm);
             RecordPlayerImpact(c, &norm);
+            // The test chassis has no crush models, sounds or particle assets.
+            if (gCircuitActive) {
+                return k;
+            }
             if (c->driver >= eDriver_net_human) {
                 BrVector3Scale(&a, &a, gDefensive_powerup_factor[CAR(c)->power_up_levels[0]]);
             }
@@ -6444,7 +6478,9 @@ int CrashCarsTogetherSinglePass(br_scalar dt, int pPass, tCollison_data* collide
                     }
                 }
             }
-            CrashEarnings((tCar_spec*)car_1, (tCar_spec*)car_2);
+            if (!gCircuitActive) {
+                CrashEarnings((tCar_spec*)car_1, (tCar_spec*)car_2);
+            }
         }
     }
     return k;
@@ -7094,6 +7130,11 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
         BrVector3Cross(&a, &car2->omega, &r[2 * i + 1]);
         BrVector3Accumulate(&a, &car2->velocity_car_space);
         d[i] = -BrVector3Dot(&n[2 * i + 1], &a) + d[i];
+        if (harness_game_config.collision_response && gNet_mode == eNet_mode_none
+            && (CAR(car1) == &gProgram_state.current_car || CAR(car2) == &gProgram_state.current_car)
+            && !Vector3IsZero(&n[2 * i]) && !Vector3IsZero(&n[2 * i + 1])) {
+            d[i] = ImpactTarget(d[i], pPass);
+        }
         if (d[i] > 0.0f) {
             need_to_fudge = 0;
         }
@@ -7289,8 +7330,10 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
         BrVector3Accumulate(&car1->v, &a);
         RecordPlayerImpact(car1, &f1);
     }
-    CrushAndDamageCar(CAR(car1), &pos1, &f1, CAR(car2));
-    if ((car1->infinite_mass & 0x100) != 0) {
+    if (!gCircuitActive) {
+        CrushAndDamageCar(CAR(car1), &pos1, &f1, CAR(car2));
+    }
+    if (!gCircuitActive && (car1->infinite_mass & 0x100) != 0) {
         BrVector3Sub(&tv, &car1->cmpos, &pos1);
         BrVector3Accumulate(&tv, &car1->cmpos);
         ts = BrVector3Length(&f1);
@@ -7310,6 +7353,16 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
         BrVector3Accumulate(&car2->v, &a);
         RecordPlayerImpact(car2, &f2);
     }
+#ifdef DETHRACE_CIRCUIT
+    // Both cars have received the solver's impulses. Generated chassis
+    // use impact scoring instead of crush models, sounds and sparks.
+    if (gCircuitActive) {
+        if (pPass == 0) {
+            CircuitImpact(CAR(car1), CAR(car2), &f1, &f2);
+        }
+        return 0;
+    }
+#endif
     CrushAndDamageCar(CAR(car2), &pos2, &f2, CAR(car1));
     if ((car2->infinite_mass & 0x100) != 0) {
         BrVector3Sub(&tv, &car2->cmpos, &pos2);

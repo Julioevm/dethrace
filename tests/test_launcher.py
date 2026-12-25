@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.launcher import Launcher, Preferences, tk
+from tools.launcher import Launcher, Preferences, detect_game, tk, ttk
 
 
 class LauncherTest(unittest.TestCase):
@@ -11,6 +11,16 @@ class LauncherTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.path = Path(temp.name) / "dethrace.ini"
+
+    def test_detection(self):
+        game = self.path.parent / "Original"
+        (game / "DATA").mkdir(parents=True)
+        (game / "DATA/GENERAL.TXT").touch()
+        self.path.write_text(f"[Launcher]\nGameDirectory = {game}\n", encoding="utf8")
+        prefs = Preferences(self.path)
+        self.assertEqual(detect_game(prefs, self.path.parent / "bin/dethrace"), game)
+        prefs.values["Launcher", "GameDirectory"] = str(self.path.parent / "missing")
+        self.assertEqual(detect_game(prefs, game / "dethrace"), game)
 
     def test_patch(self):
         self.path.write_bytes(b"[General]\r\nModernHandling = 0 ; keep\r\n[Games]\r\nc1 = /path\r\n")
@@ -22,9 +32,117 @@ class LauncherTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             prefs.save({("Controller", "Horn"): "East"})
 
+    def test_presets(self):
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        binary = self.path.with_name("dethrace")
+        app = Launcher(root, Preferences(self.path), binary)
+        self.assertEqual(app.preset.get(), "Classic")
+        app.choices["Horn"][0].set("Y / Triangle")
+        app.fields["Display", "Monitor"].set("2")
+        app.fields["Sound", "Enabled"].set("0")
+        app.apply_preset(1)
+        self.assertEqual(app.preset.get(), "Modern")
+        self.assertEqual(app.hud_style.get(), "Modern")
+        self.assertEqual(app.camera.get(), "Modern")
+        self.assertEqual(app.fields["Display", "VehicleShadows"].get(), "Dynamic")
+        self.assertEqual(app.fields["General", "CollisionResponse"].get(), "1")
+        self.assertEqual(app.choices["Horn"][0].get(), "Y / Triangle")
+        app.hud_style.set("Classic")
+        self.assertEqual(app.preset.get(), "Custom")
+        self.assertTrue(app.custom.winfo_manager())
+        self.assertTrue(app.save())
+        reopened = Launcher(tk.Toplevel(root), Preferences(self.path), binary)
+        self.assertEqual(reopened.preset.get(), "Custom")
+        reopened.hud_style.set("Modern")
+        self.assertEqual(reopened.preset.get(), "Modern")
+        reopened.apply_preset(0)
+        self.assertEqual(reopened.preset.get(), "Classic")
+        self.assertEqual(reopened.hud_style.get(), "Classic")
+        self.assertEqual(reopened.choices["Horn"][0].get(), "Y / Triangle")
+        self.assertEqual(reopened.fields["Display", "Monitor"].get(), "2")
+        self.assertEqual(reopened.fields["Sound", "Enabled"].get(), "0")
+        self.assertFalse(reopened.custom.winfo_manager())
+
+    @patch("tools.launcher.subprocess.Popen")
+    def test_splat_pack(self, popen):
+        root = tk.Tk()
+        binary = self.path.parent / "dethrace.exe"
+        binary.touch()
+        original = self.path.parent / "CARMA"
+        splat = self.path.parent / "SPLAT"
+        for folder in (original, splat):
+            (folder / "DATA/RACES").mkdir(parents=True)
+            (folder / "DATA/GENERAL.TXT").touch()
+        (splat / "DATA/RACES/CASTLE.TXT").touch()
+        self.path.write_text(f"[Games]\nc1 = {original}\nsp = {splat}\n", encoding="utf8")
+        app = Launcher(root, Preferences(self.path), binary)
+        self.assertEqual(app.game, original)
+        app.edition.set("Splat Pack")
+        app.change_edition()
+        self.assertEqual(app.game, splat)
+        app.play()
+        popen.assert_called_once_with([str(binary), "--dir", str(splat.resolve())], cwd=binary.parent)
+        prefs = Preferences(self.path)
+        self.assertEqual(prefs.values["Launcher", "Edition"], "Splat Pack")
+        self.assertEqual(prefs.values["Launcher", "GameDirectory"], str(original.resolve()))
+        self.assertEqual(prefs.values["Launcher", "SplatPackDirectory"], str(splat.resolve()))
+
+    def test_physics_options(self):
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        self.path.write_bytes(b"[General]\nModernHandling = 0\nPhysicsPerFrame = 1\n")
+        app = Launcher(root, Preferences(self.path), self.path.with_name("dethrace"))
+        damping = app.fields["General", "SuspensionDamping"]
+        impacts = app.fields["General", "CollisionResponse"]
+        self.assertEqual((damping.get(), impacts.get()), ("0", "0"))
+        for a, b in [("1", "0"), ("1", "1"), ("0", "1"), ("0", "0")]:
+            damping.set(a)
+            impacts.set(b)
+            self.assertTrue(app.save())
+            saved = Preferences(self.path).values
+            self.assertEqual(saved["General", "SuspensionDamping"], a)
+            self.assertEqual(saved.get(("General", "CollisionResponse"), "0"), b)
+            self.assertEqual(saved["General", "ModernHandling"], "0")
+            self.assertEqual(saved["General", "PhysicsPerFrame"], "1")
+
+    @patch("tools.launcher.subprocess.Popen")
+    def test_circuit_without_game_directory(self, popen):
+        root = tk.Tk()
+        binary = self.path.with_name("dethrace")
+        binary.touch()
+        app = Launcher(root, Preferences(self.path), binary)
+        app.modern.set("1")
+        app.fields["General", "CollisionResponse"].set("1")
+        app.fields["General", "SteeringSensitivity"].set("1.2")
+        self.addCleanup(root.destroy)
+        self.assertEqual(app.track.get(), "derby")
+        tabs = next(w for w in root.winfo_children() if isinstance(w, ttk.Notebook))
+        tabs.select(next(t for t in tabs.tabs() if tabs.tab(t, "text") == "TEST DRIVE"))
+        root.update()
+        frame = root.nametowidget(tabs.select())
+        cards = next(w for w in frame.winfo_children() if isinstance(w, ttk.Frame))
+        cards.winfo_children()[1].event_generate("<Button-1>")
+        self.assertEqual(app.track.get(), "eight")
+        app.fields["TestDrive", "Opponents"].set("3")
+        app.fields["TestDrive", "Pace"].set("Fast")
+        app.fields["TestDrive", "FrameCap"].set("120")
+        button = next(w for parent in root.winfo_children() for w in parent.winfo_children()
+                      if isinstance(w, ttk.Button) and w.cget("text") == "START TEST DRIVE")
+        button.invoke()
+        self.assertEqual(Preferences(self.path).values["TestDrive", "Map"], "eight")
+        popen.assert_called_once_with(
+            [str(binary), "--circuit", "--handling", "1", "0", "1", "1.2", "1.0",
+             "--map", "eight", "--ai", "3", "--pace", "2", "--fps", "120"],
+            cwd=binary.parent)
+
     @patch("tools.launcher.subprocess.Popen")
     @patch("tools.launcher.messagebox.showerror")
-    def test_launch(self, error, popen):
+    @patch("tools.launcher.filedialog.askdirectory")
+    def test_launch(self, picker, error, popen):
+        game = self.path.parent.resolve() / "Carmageddon Max Pack"
+        (game / "DATA").mkdir(parents=True)
+        (game / "DATA/GENERAL.TXT").touch()
         root = tk.Tk()
         binary = self.path.with_name("dethrace")
         binary.touch()
@@ -72,9 +190,16 @@ class LauncherTest(unittest.TestCase):
         app.fields["Controller", "ImpactVibration"].set("75")
         app.fields["Controller", "TerrainVibration"].set("30")
         app.fields["Controller", "TractionVibration"].set("45")
-        app.play()
-        popen.assert_called_once_with([str(binary)], cwd=binary.parent)
+        with patch("tools.launcher.detect_game", return_value=None):
+            app.game = None
+            picker.side_effect = ["", str(self.path.parent), str(game / "DATA")]
+            app.play()
+            app.play()
+            popen.assert_not_called()
+            app.play()
+        popen.assert_called_once_with([str(binary), "--dir", str(game)], cwd=binary.parent)
         self.assertEqual(Preferences(self.path).values, {
+            ("Launcher", "GameDirectory"): str(game),
             ("General", "ModernHandling"): "1", ("General", "SteeringSensitivity"): "1.25",
             ("General", "ChaseCamera"): "Cinematic",
             ("General", "Windowed"): "1", ("General", "FPSLimit"): "144",

@@ -35,8 +35,29 @@ BUTTONS = {
     "Up": "D-pad up", "Down": "D-pad down", "Left": "D-pad left", "Right": "D-pad right",
     "Back": "Back / Select", "Start": "Start", "Guide": "Guide",
 }
+TRACKS = {
+    "derby": ("Derby Bowl", "Ram rivals in a circular arena. Protect your sides and be the last car running."),
+    "eight": ("Figure Eight", "Race both loops and watch for crossing traffic at the central intersection."),
+    "oval": ("Test Oval", "Compare jumps, bumps and braking on a timed oval with two long straights."),
+}
 TUNING = [("SteeringSensitivity", "Steering sensitivity"),
           ("SelfCentringSpeed", "Self-centring speed")]
+
+EDITIONS = {"Carmageddon": "GameDirectory", "Splat Pack": "SplatPackDirectory"}
+
+# Values shown in the settings tabs, in Classic and Modern order.
+PRESETS = {
+    ("General", "ModernHandling"): ("0", "1"),
+    ("General", "SuspensionDamping"): ("0", "1"),
+    ("General", "CollisionResponse"): ("0", "1"),
+    ("General", "ChaseCamera"): ("Classic", "Modern"),
+    ("Display", "Resolution"): ("Classic", "Desktop"),
+    ("Display", "VehicleShadows"): ("Classic", "Dynamic"),
+    ("HUD", "Style"): ("Classic", "Modern"),
+    ("Controller", "ImpactVibration"): ("0", "75"),
+    ("Controller", "TerrainVibration"): ("0", "30"),
+    ("Controller", "TractionVibration"): ("0", "45"),
+}
 
 
 def config_path():
@@ -47,6 +68,64 @@ def config_path():
     else:
         base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
     return base / "dethrace/dethrace.ini"
+
+
+def game_directory(folder, edition="Carmageddon"):
+    try:
+        folder = Path(folder).expanduser().resolve()
+        if folder.name.lower() == "data":
+            folder = folder.parent
+        data = folder / "DATA"
+        if (data / "GENERAL.TXT").is_file() and (
+                (data / "RACES/CASTLE.TXT").is_file() == (edition == "Splat Pack")):
+            return folder
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return None
+
+
+def detect_game(prefs, executable, edition="Carmageddon"):
+    values = prefs.values
+    default = values.get(("General", "DefaultGame"))
+    candidates = [values.get(("Launcher", EDITIONS[edition])),
+                  values.get(("Games", default)), os.getenv("DETHRACE_ROOT_DIR"),
+                  executable.parent, Path.cwd(), prefs.path.parent]
+    candidates.extend(value for (section, _), value in values.items() if section == "Games")
+    candidates.extend(values.get(("Launcher", key)) for key in EDITIONS.values())
+    for candidate in filter(None, candidates):
+        folder = game_directory(candidate, edition)
+        if folder:
+            return folder
+    if sys.platform == "win32":
+        import winreg
+        drive = Path(os.getenv("SystemDrive", "C:") + "/")
+        bases = [drive, drive / "GOG Games", drive / "Program Files (x86)/GOG Galaxy/Games",
+                 drive / "Program Files (x86)/Steam/steamapps/common"]
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
+                try:
+                    with winreg.OpenKey(hive, r"Software\Valve\Steam", 0, winreg.KEY_READ | view) as key:
+                        bases.append(Path(winreg.QueryValueEx(key, "SteamPath")[0]) / "steamapps/common")
+                except OSError:
+                    pass
+    else:
+        bases = [Path.home() / path for path in (".steam/steam/steamapps/common", ".local/share/Steam/steamapps/common",
+                                                "Library/Application Support/Steam/steamapps/common", "GOG Games")]
+    for base in bases:
+        for name in ("Carmageddon", "Carmageddon Max Pack", "Carmageddon Splat Pack", "Splat Pack"):
+            candidates.append(base / name)
+    names = ("CARMA",) if edition == "Carmageddon" else ("SPLAT", "SPLATPACK", "Splat Pack")
+    for candidate in filter(None, candidates):
+        root = Path(candidate)
+        for parent in (root, root.parent):
+            for name in names:
+                folder = game_directory(parent / name, edition)
+                if folder:
+                    return folder
+        folder = game_directory(root, edition)
+        if folder:
+            return folder
+    return None
 
 
 class Preferences:
@@ -214,14 +293,15 @@ class Launcher:
         banner.bind("<Configure>", draw_banner)
         tabs = ttk.Notebook(root)
         tabs.pack(fill="both", padx=24)
-        handling, controller, vibration, camera_tab, display, hud, extras = [
-            ttk.Frame(tabs, padding=24) for _ in range(7)
+        home, handling, test_drive, controller, vibration, camera_tab, display, hud, extras = [
+            ttk.Frame(tabs, padding=24) for _ in range(9)
         ]
-        for tab, title in zip((handling, controller, vibration, camera_tab, display, hud, extras),
-                              ("Handling", "Controller", "Vibration", "Camera", "Display", "HUD", "Extras")):
+        for tab, title in zip((home, handling, test_drive, controller, vibration, camera_tab, display, hud, extras),
+                              ("Play", "Handling", "Test Drive", "Controller", "Vibration", "Camera", "Display", "HUD", "Extras")):
             tabs.add(tab, text=title.upper())
             tab.columnconfigure(0, weight=1)
 
+        self.build_home(home)
         self.modern = self.field("General", "ModernHandling", "0")
         for i, (name, detail) in enumerate([
             ("Classic", "Original steering and keyboard controls."),
@@ -242,6 +322,17 @@ class Launcher:
             self.tuners.append(box)
         ttk.Label(handling, text="1.0 is standard. Set centring to 0 to turn it off.", foreground=SOFT).grid(
             row=7, column=0, columnspan=2, sticky="w", pady=10)
+
+        ttk.Label(handling, text="PHYSICS  /  SINGLE PLAYER", foreground=ACCENT).grid(
+            row=8, column=0, sticky="w", pady=6)
+        for i, (key, label) in enumerate([
+            ("SuspensionDamping", "Softer compression and firmer rebound"),
+            ("CollisionResponse", "Extra rebound on hard impacts"),
+        ], 9):
+            ttk.Checkbutton(handling, text=label, variable=self.field("General", key, "0")).grid(
+                row=i, column=0, columnspan=2, sticky="w", pady=3)
+        ttk.Label(handling, text="Either option uses 50 Hz physics with both steering modes.", foreground=SOFT).grid(
+            row=11, column=0, columnspan=2, sticky="w", pady=6)
 
         ttk.Checkbutton(controller, text="Modern handling (required for analog driving)",
                         variable=self.modern).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 12))
@@ -347,12 +438,167 @@ class Launcher:
                 row=i, column=0, sticky="w", pady=7)
         self.modern.trace_add("write", self.refresh)
         self.refresh()
+        for pair in PRESETS:
+            self.fields[pair].trace_add("write", self.update_preset)
+        self.update_preset()
         bar = tk.Frame(root, bg=BG)
         bar.pack(fill="x", padx=24, pady=20)
         self.status = tk.Label(bar, bg=BG, fg=SOFT)
         self.status.pack(side="left")
-        ttk.Button(bar, text="PLAY GAME", style="Play.TButton", command=self.play).pack(side="right")
-        ttk.Button(bar, text="SAVE", command=self.save).pack(side="right", padx=10)
+        self.games = {}
+        self.game_button = ttk.Button(bar, command=self.select_game, width=24)
+        self.game_button.pack(side="left", padx=8)
+        self.change_edition()
+        self.build_test_drive(test_drive)
+        launch = ttk.Button(bar, style="Play.TButton",
+                            command=lambda: self.play(circuit=tabs.select() == str(test_drive)))
+        save = ttk.Button(bar, text="SAVE", command=self.save)
+
+        def update_launch(*_):
+            if tabs.select() == str(home):
+                launch.pack_forget()
+                save.pack_forget()
+                return
+            launch.configure(text="START TEST DRIVE" if tabs.select() == str(test_drive) else "PLAY GAME")
+            launch.pack(side="right")
+            save.pack(side="right", padx=10)
+        tabs.bind("<<NotebookTabChanged>>", update_launch)
+        update_launch()
+
+    def build_home(self, home):
+        self.preset = tk.StringVar(self.root)
+        home.rowconfigure(0, weight=1)
+        panel = ttk.Frame(home)
+        panel.grid(row=0, column=0)
+        edition = self.prefs.values.get(("Launcher", "Edition"), "Carmageddon")
+        self.edition = tk.StringVar(self.root, edition if edition in EDITIONS else "Carmageddon")
+        row = ttk.Frame(panel)
+        row.pack(fill="x", pady=(0, 24))
+        for name in EDITIONS:
+            ttk.Radiobutton(row, text=name, value=name, variable=self.edition,
+                            command=self.change_edition).pack(side="left", padx=(0, 18))
+        for index, (name, detail) in enumerate((
+            ("Classic", "Original steering, chase camera and HUD."),
+            ("Modern", "Gamepad driving, updated physics, camera and HUD,\n"
+                       "desktop resolution, dynamic shadows and vibration."),
+        )):
+            ttk.Radiobutton(panel, text=name, variable=self.preset, value=name,
+                            command=lambda choice=index: self.apply_preset(choice)).pack(anchor="w")
+            ttk.Label(panel, text=detail, foreground=SOFT).pack(anchor="w", padx=24, pady=(5, 24))
+        self.custom = ttk.Radiobutton(panel, text="Custom", variable=self.preset, value="Custom")
+        self.play_button = ttk.Button(panel, text="PLAY GAME", style="Play.TButton", command=self.play)
+        self.play_button.pack(fill="x", pady=12)
+
+    def apply_preset(self, index):
+        for pair, values in PRESETS.items():
+            self.fields[pair].set(values[index])
+
+    def update_preset(self, *_):
+        for index, name in enumerate(("Classic", "Modern")):
+            if all(self.fields[pair].get() == values[index] for pair, values in PRESETS.items()):
+                self.preset.set(name)
+                self.custom.pack_forget()
+                return
+        self.preset.set("Custom")
+        if not self.custom.winfo_manager():
+            self.custom.pack(anchor="w", before=self.play_button)
+
+    def change_edition(self):
+        edition = self.edition.get()
+        self.game = self.games.get(edition) or detect_game(self.prefs, self.executable, edition)
+        self.show_game()
+
+    def show_game(self):
+        edition = self.edition.get()
+        self.games[edition] = self.game
+        self.game_button.configure(text=f"Game: {self.game.name}" if self.game else f"Choose {edition}…")
+        self.status.configure(text="")
+
+    def select_game(self):
+        edition = self.edition.get()
+        selected = filedialog.askdirectory(title=f"Select the {edition} folder containing DATA",
+                                           initialdir=str(self.game or self.executable.parent))
+        if not selected:
+            return False
+        folder = game_directory(selected, edition)
+        if not folder:
+            messagebox.showerror("Game folder", f"Choose the {edition} folder containing DATA/GENERAL.TXT.")
+            return False
+        self.game = folder
+        self.show_game()
+        return True
+
+    def build_test_drive(self, tab):
+        ttk.Label(tab, text="CHOOSE A MAP", foreground=ACCENT).grid(
+            row=0, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(tab, text="No game files required", foreground=SOFT).grid(
+            row=0, column=1, sticky="e", pady=(0, 10))
+        maps = ttk.Frame(tab)
+        maps.grid(row=1, column=0, columnspan=2, sticky="ew")
+        self.track = self.field("TestDrive", "Map", "derby")
+        if self.track.get() not in TRACKS:
+            self.track.set("derby")
+        previews = {}
+        for i, (key, (name, _)) in enumerate(TRACKS.items()):
+            maps.columnconfigure(i, weight=1, uniform="tracks")
+            canvas = tk.Canvas(maps, width=160, height=119, bg=BG, highlightthickness=2,
+                               cursor="hand2", takefocus=True)
+            canvas.grid(row=0, column=i, padx=4, sticky="ew")
+            for event in ("<Button-1>", "<Return>", "<space>"):
+                canvas.bind(event, lambda _, value=key: self.track.set(value))
+            previews[key] = canvas
+
+            def paint(event, surface=canvas, course=key, title=name):
+                x = event.width / 2
+                surface.delete("all")
+                for width, color in [(13, "#384858"), (2, "#5fe1d4")]:
+                    style = dict(width=width, outline=color)
+                    if course == "derby":
+                        surface.create_oval(x-30, 14, x+30, 74, **style)
+                    elif course == "eight":
+                        for side in (-1, 1):
+                            surface.create_oval(x+side*25-25, 19, x+side*25+25, 69, **style)
+                    else:
+                        for offset, start in ((-31, 90), (31, -90)):
+                            surface.create_arc(x+offset-23, 21, x+offset+23, 67, start=start,
+                                               extent=180, style=tk.ARC, **style)
+                        for y in (21, 67):
+                            surface.create_line(x-31, y, x+31, y, width=width, fill=color)
+                y = {"oval": 21, "derby": 74, "eight": 44}[course]
+                surface.create_rectangle(x-4, y-4, x+4, y+4, fill=ACCENT, outline="")
+                surface.create_text(x, 100, text=title, fill=INK, font=("Helvetica", 11, "bold"))
+            canvas.bind("<Configure>", paint)
+
+        description = ttk.Label(tab, wraplength=565, foreground=INK)
+        description.grid(row=2, column=0, columnspan=2, sticky="w", pady=15)
+        settings = [
+            ("Opponents", "AI opponents", "5", tuple(str(i) for i in range(8))),
+            ("Pace", "AI pace", "Normal", ("Slow", "Normal", "Fast")),
+            ("FrameCap", "Frame cap (fps)", "60", ("30", "60", "120")),
+        ]
+        for row, (key, label, default, values) in enumerate(settings, 3):
+            var = self.field("TestDrive", key, default)
+            if var.get() not in values:
+                var.set(default)
+            ttk.Label(tab, text=label).grid(row=row, column=0, sticky="w")
+            box = ttk.Combobox(tab, values=values, textvariable=var, width=16, state="readonly")
+            box.grid(row=row, column=1, sticky="e", pady=4)
+            if key == "Pace":
+                pace = box
+        opponents = self.fields["TestDrive", "Opponents"]
+
+        def update_track(*_):
+            for key, preview in previews.items():
+                preview.configure(highlightbackground=ACCENT if key == self.track.get() else PANEL)
+            description.configure(text=TRACKS[self.track.get()][1])
+            pace.configure(state="disabled" if opponents.get() == "0" else "readonly")
+        self.track.trace_add("write", update_track)
+        opponents.trace_add("write", update_track)
+        update_track()
+        ttk.Label(tab, foreground=SOFT, wraplength=540,
+                  text="Uses your Handling settings. Press C or M to compare presets, R to restart "
+                       "and Esc to exit. Choose 0 opponents for solo practice.").grid(
+            row=6, column=0, columnspan=2, sticky="w", pady=(15, 0))
 
     def field(self, section, key, default, options=None):
         pair = section, key
@@ -392,6 +638,13 @@ class Launcher:
     def save(self):
         try:
             changes = {}
+            edition = self.edition.get()
+            if edition != self.prefs.values.get(("Launcher", "Edition"), "Carmageddon"):
+                changes["Launcher", "Edition"] = edition
+            for name, folder in self.games.items():
+                key = "Launcher", EDITIONS[name]
+                if folder and str(folder) != self.prefs.values.get(key):
+                    changes[key] = str(folder)
             for pair, var in self.fields.items():
                 value = var.get()
                 if value == self.initial[pair]:
@@ -443,16 +696,33 @@ class Launcher:
             messagebox.showerror("Could not save settings", str(exc))
             return False
 
-    def play(self):
+    def play(self, circuit=False):
         if not self.executable.is_file():
             selected = filedialog.askopenfilename(title="Select the Dethrace executable")
             if not selected:
                 return
             self.executable = Path(selected)
+        if not circuit and not (self.game and game_directory(self.game, self.edition.get())):
+            self.game = detect_game(self.prefs, self.executable, self.edition.get())
+            self.show_game()
+            if not self.game and not self.select_game():
+                return
         if self.save():
             try:
-                subprocess.Popen([str(self.executable)], cwd=self.executable.parent)
-                self.root.destroy()
+                command = [str(self.executable)]
+                if circuit:
+                    command.extend(["--circuit", "--handling"])
+                    command.extend(self.fields["General", key].get() for key in (
+                        "ModernHandling", "SuspensionDamping", "CollisionResponse",
+                        "SteeringSensitivity", "SelfCentringSpeed"))
+                    pace = ("Slow", "Normal", "Fast").index(self.fields["TestDrive", "Pace"].get())
+                    command.extend(["--map", self.track.get(), "--ai", self.fields["TestDrive", "Opponents"].get(),
+                                    "--pace", str(pace), "--fps", self.fields["TestDrive", "FrameCap"].get()])
+                else:
+                    command.extend(["--dir", str(self.game)])
+                subprocess.Popen(command, cwd=self.executable.parent)
+                if not circuit:
+                    self.root.destroy()
             except OSError as exc:
                 messagebox.showerror("Could not start Dethrace", str(exc))
 

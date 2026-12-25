@@ -12,10 +12,14 @@ If this file is not present, dethrace will run with default configuration and at
 
 ## Launcher
 
-Run the copy of `launcher.py` next to the executable with Python 3.8 or later and Tk (on Debian, install `python3-tk`). You can also run `python3 tools/launcher.py` from the source tree and select a built executable when prompted. Keep the game data beside the executable or configure the [game directory](#order-of-precedence-for-game-directory-detection) below.
+Run the copy of `launcher.py` next to the executable with Python 3.8 or later and Tk (on Debian, install `python3-tk`). You can also run `python3 tools/launcher.py` from the source tree and select a built executable when prompted.
+
+Choose **Carmageddon** or **Splat Pack** on the Play tab. The launcher checks configured directories, local folders and common Steam and GOG locations for `DATA/GENERAL.TXT`. It identifies Splat Pack by `DATA/RACES/CASTLE.TXT`. If detection fails, **Play game** prompts you to select the edition's folder or its `DATA` subfolder. Click the game folder button to change the selection. **Save** and **Play game** remember the selection in `[Launcher]` under `Edition`, with separate paths in `GameDirectory` and `SplatPackDirectory`. The launcher passes the selected folder to Dethrace with `--dir`.
 
 **Save** updates changed settings in the preferences file. **Play game** saves and starts Dethrace. You can still start the game directly. On Linux, both programs respect `XDG_DATA_HOME`.
 
+- **Play** opens with the preset matching your saved settings. **Modern** enables modern handling, suspension damping, collision response, the modern chase camera and HUD, desktop resolution, dynamic shadows and controller vibration. **Classic** restores the classic values for these features. Both presets preserve controller mappings and other personal preferences. The launcher shows **Custom** when the preset settings differ from both presets.
+- **Test Drive** launches [asset-free maps](../README.md#test-drive) using the Handling tab settings. The launcher remembers `Map` (derby, eight or oval), `Opponents` (0–7), `Pace` (Slow, Normal or Fast) and `FrameCap` (30, 60 or 120) in `[TestDrive]`. These options are independent of normal races.
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
 - **Camera** selects the chase preset and adjusts follow behavior.
@@ -63,6 +67,8 @@ PhysicsPerFrame = 1
 
 ; Optional single-player steering and fixed 50 Hz physics
 ModernHandling = 0
+SuspensionDamping = 0
+CollisionResponse = 0
 SteeringSensitivity = 1.0
 SelfCentringSpeed = 1.0
 
@@ -165,6 +171,15 @@ Modern and Cinematic use the following settings in `[Camera]`. Classic ignores t
 | `FixedFOV` | `0` | Set to 1 to disable speed-dependent widening. |
 
 Orbit works with either handling preset. Assigning the right stick to steering suspends orbit without changing the saved preference. To restore orbit, switch steering back to the left stick in **Controller**.
+
+## Vehicle physics
+
+The **Handling** tab offers two experimental options under **Physics**. Both default to off and work independently with Classic or Modern steering. Set either key to `1` under `[General]` to enable it.
+
+- `SuspensionDamping` softens rapid wheel compression over curbs and increases resistance as the suspension extends after landing. Spring stiffness and ride height stay the same.
+- `CollisionResponse` adds a small, capped rebound to hard impacts with walls and other vehicles. It acts along the contact normal and can affect damage through the existing impulse calculation.
+
+These changes apply to the player car in single-player. Either option runs the whole race simulation at the same fixed 50 Hz physics rate as Modern handling, overriding `PhysicsPerFrame`. Turn both off to restore your steering mode’s usual timing and forces. Multiplayer ignores both options. Settings live in the INI and require no save conversion.
 
 ## Modern handling
 

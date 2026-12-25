@@ -1,3 +1,6 @@
+#ifdef DETHRACE_CIRCUIT
+#include "circuit/circuit.h"
+#endif
 #include "finteray.h"
 #include "brender.h"
 #include "brucetrk.h"
@@ -724,6 +727,11 @@ int FindFacesInBox(tBounds* bnds, tFace_ref* face_list, int max_face) {
                                           + (float)(c[1].v[j] > 0.f) * c[1].v[j])
             + (float)(c[0].v[j] > 0.f) * c[0].v[j];
     }
+#ifdef DETHRACE_CIRCUIT
+    if (gCircuitActive) {
+        return CircuitFaces(&bnds->real_bounds, face_list, max_face);
+    }
+#endif
     XZToColumnXZ(&cx_min, &cz_min, bnds->real_bounds.min.v[0], bnds->real_bounds.min.v[2], track_spec);
     XZToColumnXZ(&cx_max, &cz_max, bnds->real_bounds.max.v[0], bnds->real_bounds.max.v[2], track_spec);
     if (cx_min > 0) {

@@ -50,6 +50,8 @@ typedef struct tHarness_game_config {
     int enable_cd_check;
     int physics_per_frame;
     int modern_handling;
+    int suspension_damping;
+    int collision_response;
     tChasePreset chase_preset;
     float chase_look_ahead;
     int chase_stabilize;
