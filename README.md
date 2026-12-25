@@ -58,9 +58,29 @@ Once cmake has generated the build files for your platform, run the build. For e
 make
 ```
 
+## Test circuit
+
+Choose **Test circuit** in the launcher to try your Handling settings, or run `./build/dethrace --circuit` from the repository root to start with all three upgrades on. The executable needs its normal runtime libraries, including SDL 3. No game data, demo, INI or save is required.
+
+Drive clockwise through the start gate. Hold the left lane for the orange jump or pass on the right. On the return straight, take the orange and white bumps in the outside lane. The timer starts at the checkered line. A lap counts after both bends and the return straight.
+
+| Control | Action |
+| --- | --- |
+| WASD or arrows | Accelerate, brake, reverse and steer |
+| Space | Handbrake |
+| R / B / I | Restart at the jump approach, bump approach or facing a wall |
+| C / M | Switch all three upgrades off or on |
+| 1 / 2 / 3 | Toggle Modern steering, suspension damping or impact response individually |
+| F | Cycle the frame cap through 30, 60 and 120 fps |
+| Esc | Exit |
+
+Modern steering also accepts the left stick, right trigger for throttle, left trigger for braking and the south button for the handbrake. The circuit uses default controller bindings. Changes made while driving last for the session.
+
+The circuit feeds a generated chassis and track into the game's input, steering, drivetrain, wheel contact and wall collision systems. Its simple chase renderer, scenery and instruments are specific to this mode. It omits damage, crash rewards, audio and opponents. Run `dethrace --circuit --test` for a headless driving check.
+
 ## Running the game
 
-Dethrace does not ship with any content. You'll need access to the data from the original game. If you don't have an original CD then you can [buy Carmageddon from GoG.com](https://www.gog.com/game/carmageddon_max_pack).
+Dethrace does not ship with the original race content. You'll need access to the data from the original game. If you don't have an original CD then you can [buy Carmageddon from GoG.com](https://www.gog.com/game/carmageddon_max_pack).
 
 `dethrace` also supports the various freeware demos:
 

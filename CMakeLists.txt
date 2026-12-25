@@ -126,6 +126,7 @@ endif()
 
 if(BUILD_TESTS AND NOT MSVC_42_FOR_RECCMP)
     enable_testing()
+    add_test(NAME dethrace_circuit COMMAND dethrace --circuit --test)
     add_executable(dethrace_physics_test tests/physics.c)
     target_include_directories(dethrace_physics_test PRIVATE src/DETHRACE/common)
     target_link_libraries(dethrace_physics_test PRIVATE compile_with_werror)

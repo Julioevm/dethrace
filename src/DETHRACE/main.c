@@ -1,5 +1,9 @@
 
 #include <stdlib.h>
+#include <string.h>
+#ifdef DETHRACE_CIRCUIT
+#include "circuit/circuit.h"
+#endif
 
 #ifdef _WIN32
 #include <io.h>
@@ -53,6 +57,11 @@ int main(int argc, char* argv[]) {
 #endif
 #endif
 
+#ifdef DETHRACE_CIRCUIT
+    if (argc > 1 && strcmp(argv[1], "--circuit") == 0) {
+        return RunCircuit(argc, argv);
+    }
+#endif
     result = Harness_Init(&argc, argv);
     if (result != 0) {
         return result;

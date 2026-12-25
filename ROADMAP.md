@@ -42,6 +42,7 @@ Automated layout checks cover all three resolutions. The Linux demo smoke test c
 
 ## 6. Vehicle physics · Tuned in the demo, awaiting hands-on playtesting
 
+- [x] Add an [asset-free test circuit](README.md#test-circuit) with live physics switches and timed laps.
 - [x] Prototype suspension damping and collision response as separate single-player options.
 - [x] Compare controlled drops, sudden suspension compression and head-on impacts in the demo at 30, 60 and 120 fps.
 - [ ] Drive the same route by hand at each frame rate. Check uneven curbs, jumps, glancing wall hits and impacts with heavier cars.

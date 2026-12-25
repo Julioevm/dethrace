@@ -1,6 +1,11 @@
 // car.c + stuff.c
 
 #include "car.h"
+#ifdef DETHRACE_CIRCUIT
+#include "circuit/circuit.h"
+#else
+#define gCircuitActive 0
+#endif
 #include "brender.h"
 #include "brucetrk.h"
 #include "car.h"
@@ -1690,7 +1695,7 @@ int CollideCarWithWall(tCollision_info* car, br_scalar dt) {
             TranslateCar(car, dt);
             GetFacesInBox(car);
         }
-        if (car->collision_flag) {
+        if (car->collision_flag && !gCircuitActive) {
             CrashEarnings(CAR(car), NULL);
         }
         BrMatrix34TApplyV(&car->velocity_car_space, &car->v, &car->oldmat);
@@ -2401,7 +2406,11 @@ void CalcForce(tCar_spec* c, br_scalar dt) {
                 BrVector3Scale(&tv, (br_vector3*)mat->m[2], c->wpos[2].v[2]);
                 BrVector3Add(&tv, &tv, (br_vector3*)mat->m[3]);
                 BrVector3Scale(&b, &b, c->wpos[0].v[2] - c->wpos[2].v[2]);
-                findfloor(&tv, &b, norm, &ts2);
+                if (gCircuitActive) {
+                    FindFloorInBoxM(&tv, &b, norm, &ts2, (tCollision_info*)c);
+                } else {
+                    findfloor(&tv, &b, norm, &ts2);
+                }
                 if (ts2 > 1.0f) {
                     c->down_force_flag = 1;
                 }
@@ -3211,6 +3220,10 @@ int CollCheck(tCollision_info* c, br_scalar dt) {
             }
             BrVector3Accumulate(&c->v, &norm);
             RecordPlayerImpact(c, &norm);
+            // The test chassis has no crush models, sounds or particle assets.
+            if (gCircuitActive) {
+                return k;
+            }
             if (c->driver >= eDriver_net_human) {
                 BrVector3Scale(&a, &a, gDefensive_powerup_factor[CAR(c)->power_up_levels[0]]);
             }

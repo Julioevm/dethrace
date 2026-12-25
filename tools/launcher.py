@@ -293,6 +293,7 @@ class Launcher:
         self.status = tk.Label(bar, bg=BG, fg=SOFT)
         self.status.pack(side="left")
         ttk.Button(bar, text="Play game", style="Play.TButton", command=self.play).pack(side="right")
+        ttk.Button(bar, text="Test circuit", command=lambda: self.play(circuit=True)).pack(side="right", padx=(10, 0))
         ttk.Button(bar, text="Save", command=self.save).pack(side="right", padx=10)
 
     def field(self, section, key, default, options=None):
@@ -384,7 +385,7 @@ class Launcher:
             messagebox.showerror("Could not save settings", str(exc))
             return False
 
-    def play(self):
+    def play(self, circuit=False):
         if not self.executable.is_file():
             selected = filedialog.askopenfilename(title="Select the Dethrace executable")
             if not selected:
@@ -392,7 +393,13 @@ class Launcher:
             self.executable = Path(selected)
         if self.save():
             try:
-                subprocess.Popen([str(self.executable)], cwd=self.executable.parent)
+                command = [str(self.executable)]
+                if circuit:
+                    command.extend(["--circuit", "--handling"])
+                    command.extend(self.fields["General", key].get() for key in (
+                        "ModernHandling", "SuspensionDamping", "CollisionResponse",
+                        "SteeringSensitivity", "SelfCentringSpeed"))
+                subprocess.Popen(command, cwd=self.executable.parent)
                 self.root.destroy()
             except OSError as exc:
                 messagebox.showerror("Could not start Dethrace", str(exc))

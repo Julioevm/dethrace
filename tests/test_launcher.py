@@ -41,6 +41,20 @@ class LauncherTest(unittest.TestCase):
             self.assertEqual(saved["General", "PhysicsPerFrame"], "1")
 
     @patch("tools.launcher.subprocess.Popen")
+    def test_circuit_without_game_directory(self, popen):
+        root = tk.Tk()
+        binary = self.path.with_name("dethrace")
+        binary.touch()
+        app = Launcher(root, Preferences(self.path), binary)
+        app.modern.set("1")
+        app.fields["General", "CollisionResponse"].set("1")
+        app.fields["General", "SteeringSensitivity"].set("1.2")
+        app.play(circuit=True)
+        popen.assert_called_once_with(
+            [str(binary), "--circuit", "--handling", "1", "0", "1", "1.2", "1.0"],
+            cwd=binary.parent)
+
+    @patch("tools.launcher.subprocess.Popen")
     @patch("tools.launcher.messagebox.showerror")
     def test_launch(self, error, popen):
         root = tk.Tk()
