@@ -23,6 +23,7 @@
 #include "opponent.h"
 #include "pd/sys.h"
 #include "pedestrn.h"
+#include "vehicle_physics.h"
 #include "piping.h"
 #include "pratcam.h"
 #include "raycast.h"
@@ -233,7 +234,11 @@ tU32 gMechanics_time_sync;
 int gNum_cars_and_non_cars;
 
 #define MAX_PHYSICS_CATCHUP_MS (5 * PHYSICS_STEP_TIME)
-#define MODERN_PHYSICS_STEP_TIME 20
+
+int ModernPhysicsStepEnabled(void) {
+    return UseModernPhysicsStep(gNet_mode == eNet_mode_none, harness_game_config.modern_handling,
+        harness_game_config.suspension_damping, harness_game_config.collision_response);
+}
 
 int ModernHandlingEnabled(void) {
     return harness_game_config.modern_handling && gNet_mode == eNet_mode_none;
@@ -1136,6 +1141,10 @@ void PrepareCars(tU32 pFrame_start_time) {
     }
 }
 
+static br_scalar HorizontalSpeed(const tCar_spec* car) {
+    return BR_LENGTH2(car->v.v[0], car->v.v[2]) / (WORLD_SCALE * 1000.0f);
+}
+
 // IDA: void __usercall FinishCars(tU32 pLast_frame_time@<EAX>, tU32 pTime@<EDX>)
 // FUNCTION: CARM95 0x00477d38
 void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
@@ -1159,7 +1168,7 @@ void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
         BrVector3InvScale(&car->velocity_car_space, &car->velocity_car_space, WORLD_SCALE * 1000.0f);
         BrVector3InvScale(&car->car_master_actor->t.t.translate.t, &car->car_master_actor->t.t.translate.t, WORLD_SCALE);
 
-        car->speed = BR_LENGTH2(car->v.v[0], car->v.v[2]) / (WORLD_SCALE * 1000.0f);
+        car->speed = HorizontalSpeed(car);
         BrVector3Negate(&minus_k, (br_vector3*)car->car_master_actor->t.t.mat.m[2]);
         if (car->speed > 0.0001f) {
             if (gLast_mechanics_time > pLast_frame_time && gCar_to_view == car) {
@@ -1352,9 +1361,9 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
     if (gNet_mode == eNet_mode_client) {
         ForceRebuildActiveCarList();
     }
-    time_step = ModernHandlingEnabled() ? MODERN_PHYSICS_STEP_TIME : PHYSICS_STEP_TIME;
+    time_step = ModernPhysicsStepEnabled() ? MODERN_PHYSICS_STEP_TIME : PHYSICS_STEP_TIME;
 #ifdef DETHRACE_FIX_BUGS
-    per_frame = !ModernHandlingEnabled() && harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME;
+    per_frame = !ModernPhysicsStepEnabled() && harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME;
     if (per_frame) {
         time_step = MAX(1, pTime_difference);
     }
@@ -1420,6 +1429,11 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
                 GetFacesInBox(car_info);
             }
             if (car->dt != 0.f) {
+                // A frame can contain several steps. CalcForce needs the speed
+                // at the start of this step for its low-speed stop check.
+                if (step_number > 1 && ModernPhysicsStepEnabled()) {
+                    car->speed = HorizontalSpeed(car);
+                }
                 MoveAndCollideCar(car, gDt);
             }
         }
@@ -2326,7 +2340,11 @@ void CalcForce(tCar_spec* c, br_scalar dt) {
             normnum++;
             d[n] -= c->wheel_dam_offset[n ^ 2] * WORLD_SCALE_D;
             force[n] = (c->sk[n >> 1] * (c->susp_height[n >> 1] - d[n]));
-            force[n] -= (c->sb[n >> 1] * ((d[n] - c->oldd[n]) / dt));
+            br_scalar travel_speed = (d[n] - c->oldd[n]) / dt;
+            if (harness_game_config.suspension_damping && gNet_mode == eNet_mode_none && c == &gProgram_state.current_car) {
+                travel_speed = DamperSpeed(travel_speed);
+            }
+            force[n] -= c->sb[n >> 1] * travel_speed;
             if (c->oldd[n] == c->susp_height[n >> 1] && BrVector3Dot(&c->v, &c->nor[n]) > -0.01f) {
                 if (force[n] > c->M * 10 * 2 / 4) {
                     d[n] = c->susp_height[n >> 1];
@@ -3051,6 +3069,9 @@ int CollCheck(tCollision_info* c, br_scalar dt) {
             BrVector3Cross(&a, &c->omega, &r[i]);
             BrVector3Accumulate(&a, &c->velocity_car_space);
             d[i] = -(BrVector3Dot(&n[i], &a));
+            if (harness_game_config.collision_response && gNet_mode == eNet_mode_none && CAR(c) == &gProgram_state.current_car) {
+                d[i] = ImpactTarget(d[i], c->collision_flag);
+            }
             BrVector3Add(&a, &r[i], &c->cmpos);
             BrMatrix34ApplyP(&bb, &a, &mat_to_oldmat);
             BrVector3Sub(&bb, &bb, &a);
@@ -7094,6 +7115,11 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
         BrVector3Cross(&a, &car2->omega, &r[2 * i + 1]);
         BrVector3Accumulate(&a, &car2->velocity_car_space);
         d[i] = -BrVector3Dot(&n[2 * i + 1], &a) + d[i];
+        if (harness_game_config.collision_response && gNet_mode == eNet_mode_none
+            && (CAR(car1) == &gProgram_state.current_car || CAR(car2) == &gProgram_state.current_car)
+            && !Vector3IsZero(&n[2 * i]) && !Vector3IsZero(&n[2 * i + 1])) {
+            d[i] = ImpactTarget(d[i], pPass);
+        }
         if (d[i] > 0.0f) {
             need_to_fudge = 0;
         }

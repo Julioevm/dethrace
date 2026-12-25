@@ -22,6 +22,24 @@ class LauncherTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             prefs.save({("Controller", "Horn"): "East"})
 
+    def test_physics_options(self):
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        self.path.write_bytes(b"[General]\nModernHandling = 0\nPhysicsPerFrame = 1\n")
+        app = Launcher(root, Preferences(self.path), self.path.with_name("dethrace"))
+        damping = app.fields["General", "SuspensionDamping"]
+        impacts = app.fields["General", "CollisionResponse"]
+        self.assertEqual((damping.get(), impacts.get()), ("0", "0"))
+        for a, b in [("1", "0"), ("1", "1"), ("0", "1"), ("0", "0")]:
+            damping.set(a)
+            impacts.set(b)
+            self.assertTrue(app.save())
+            saved = Preferences(self.path).values
+            self.assertEqual(saved["General", "SuspensionDamping"], a)
+            self.assertEqual(saved.get(("General", "CollisionResponse"), "0"), b)
+            self.assertEqual(saved["General", "ModernHandling"], "0")
+            self.assertEqual(saved["General", "PhysicsPerFrame"], "1")
+
     @patch("tools.launcher.subprocess.Popen")
     @patch("tools.launcher.messagebox.showerror")
     def test_launch(self, error, popen):

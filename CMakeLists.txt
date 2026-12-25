@@ -126,6 +126,11 @@ endif()
 
 if(BUILD_TESTS AND NOT MSVC_42_FOR_RECCMP)
     enable_testing()
+    add_executable(dethrace_physics_test tests/physics.c)
+    target_include_directories(dethrace_physics_test PRIVATE src/DETHRACE/common)
+    target_link_libraries(dethrace_physics_test PRIVATE compile_with_werror)
+    add_test(NAME dethrace_physics COMMAND dethrace_physics_test)
+
     add_executable(dethrace_shadow_test tests/shadow.c src/DETHRACE/common/shadow.c)
     target_include_directories(dethrace_shadow_test PRIVATE src/DETHRACE/common)
     target_link_libraries(dethrace_shadow_test PRIVATE BRender::Full BRender::DDI compile_with_werror)

@@ -173,6 +173,17 @@ class Launcher:
         ttk.Label(handling, text="1.0 is standard. Set centring to 0 to turn it off.", foreground=SOFT).grid(
             row=7, column=0, columnspan=2, sticky="w", pady=10)
 
+        ttk.Label(handling, text="PHYSICS  /  SINGLE PLAYER", foreground=ACCENT).grid(
+            row=8, column=0, sticky="w", pady=6)
+        for i, (key, label) in enumerate([
+            ("SuspensionDamping", "Softer compression and firmer rebound"),
+            ("CollisionResponse", "Extra rebound on hard impacts"),
+        ], 9):
+            ttk.Checkbutton(handling, text=label, variable=self.field("General", key, "0")).grid(
+                row=i, column=0, columnspan=2, sticky="w", pady=3)
+        ttk.Label(handling, text="Either option uses 50 Hz physics with both steering modes.", foreground=SOFT).grid(
+            row=11, column=0, columnspan=2, sticky="w", pady=6)
+
         ttk.Checkbutton(controller, text="Modern handling (required for analog driving)",
                         variable=self.modern).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 12))
         self.choices = {}

@@ -63,6 +63,8 @@ PhysicsPerFrame = 1
 
 ; Optional single-player steering and fixed 50 Hz physics
 ModernHandling = 0
+SuspensionDamping = 0
+CollisionResponse = 0
 SteeringSensitivity = 1.0
 SelfCentringSpeed = 1.0
 
@@ -165,6 +167,15 @@ Modern and Cinematic use the following settings in `[Camera]`. Classic ignores t
 | `FixedFOV` | `0` | Set to 1 to disable speed-dependent widening. |
 
 Orbit works with either handling preset. Assigning the right stick to steering suspends orbit without changing the saved preference. To restore orbit, switch steering back to the left stick in **Controller**.
+
+## Vehicle physics
+
+The **Handling** tab offers two experimental options under **Physics**. Both default to off and work independently with Classic or Modern steering. Set either key to `1` under `[General]` to enable it.
+
+- `SuspensionDamping` softens rapid wheel compression over curbs and increases resistance as the suspension extends after landing. Spring stiffness and ride height stay the same.
+- `CollisionResponse` adds a small, capped rebound to hard impacts with walls and other vehicles. It acts along the contact normal and can affect damage through the existing impulse calculation.
+
+These changes apply to the player car in single-player. Either option runs the whole race simulation at the same fixed 50 Hz physics rate as Modern handling, overriding `PhysicsPerFrame`. Turn both off to restore your steering mode’s usual timing and forces. Multiplayer ignores both options. Settings live in the INI and require no save conversion.
 
 ## Modern handling
 

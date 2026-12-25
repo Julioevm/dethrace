@@ -40,10 +40,22 @@ Automated layout checks cover all three resolutions. The Linux demo smoke test c
 - [x] Add adjustable vibration for impacts, terrain and traction loss. Stop feedback on pause, focus loss and disconnect.
 - [ ] Playtest input prompts and tune vibration strengths with physical controllers.
 
-## 6. Vehicle physics
+## 6. Vehicle physics · Tuned in the demo, awaiting hands-on playtesting
 
-- [ ] Prototype suspension damping and collision response as separate single-player options. Compare landings, curb strikes and head-on impacts against Classic.
-- [ ] Check repeatability across frame rates and preserve multiplayer physics and existing saves.
+- [x] Prototype suspension damping and collision response as separate single-player options.
+- [x] Compare controlled drops, sudden suspension compression and head-on impacts in the demo at 30, 60 and 120 fps.
+- [ ] Drive the same route by hand at each frame rate. Check uneven curbs, jumps, glancing wall hits and impacts with heavier cars.
+- [ ] Verify multiplayer behavior in-game. Save compatibility is outside this iteration.
+
+Automated tests cover simplified landing and curb models at all three frame rates, head-on impulse targets, single-player timing selection and launcher preferences. An instrumented Linux demo run used the same starting grid for 45 two-second simulations. Each of three scenarios ran at 30, 60 and 120 fps with Classic, Modern, Modern with each option alone and Modern with both. After refreshing speed between physics steps, all logged positions and velocities matched across frame schedules to six decimal places within each configuration.
+
+| Demo scenario | Classic (25 Hz) | Modern (50 Hz) | Both options (50 Hz) |
+| --- | ---: | ---: | ---: |
+| Peak upward speed after a 0.85-unit drop | 0.731 | 0.636 | 0.547 |
+| Peak upward speed after 0.075 units of sudden compression | 1.712 | 1.494 | 1.307 |
+| Player rebound speed after a head-on hit at 20 units/s closing speed | 0.138 | 0.138 | 1.031 |
+
+Speeds use physics units per second. The compression test moved the chassis down over flat ground to approximate a curb. Separate six-second, offscreen acceleration runs exercised the renderer at all three frame caps with both options on. Opponent placement varied between launches, so only the controlled runs were used for numerical comparisons.
 
 ## 7. Graphics
 

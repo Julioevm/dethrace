@@ -262,6 +262,8 @@ int Harness_Init(int* argc, char* argv[]) {
     // disabled by default for now until we are happy it doesn't cause other issues
     harness_game_config.physics_per_frame = 0;
     harness_game_config.modern_handling = 0;
+    harness_game_config.suspension_damping = 0;
+    harness_game_config.collision_response = 0;
     harness_game_config.chase_preset = eChaseClassic;
     harness_game_config.chase_look_ahead = 10.f;
     harness_game_config.chase_stabilize = 1;
@@ -558,6 +560,10 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
     } else if (MATCH("General", "ChaseCamera")) {
         harness_game_config.chase_preset = strcmp(value, "Modern") == 0 ? eChaseModern
             : strcmp(value, "Cinematic") == 0 ? eChaseCinematic : eChaseClassic;
+    } else if (MATCH("General", "SuspensionDamping")) {
+        harness_game_config.suspension_damping = (value[0] == '1');
+    } else if (MATCH("General", "CollisionResponse")) {
+        harness_game_config.collision_response = (value[0] == '1');
     } else if (MATCH("General", "ModernHandling")) {
         harness_game_config.modern_handling = (value[0] == '1');
     } else if (MATCH("General", "SteeringSensitivity")) {
