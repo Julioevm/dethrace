@@ -43,6 +43,22 @@ TRACKS = {
 TUNING = [("SteeringSensitivity", "Steering sensitivity"),
           ("SelfCentringSpeed", "Self-centring speed")]
 
+EDITIONS = {"Carmageddon": "GameDirectory", "Splat Pack": "SplatPackDirectory"}
+
+# Values shown in the settings tabs, in Classic and Modern order.
+PRESETS = {
+    ("General", "ModernHandling"): ("0", "1"),
+    ("General", "SuspensionDamping"): ("0", "1"),
+    ("General", "CollisionResponse"): ("0", "1"),
+    ("General", "ChaseCamera"): ("Classic", "Modern"),
+    ("Display", "Resolution"): ("Classic", "Desktop"),
+    ("Display", "VehicleShadows"): ("Classic", "Dynamic"),
+    ("HUD", "Style"): ("Classic", "Modern"),
+    ("Controller", "ImpactVibration"): ("0", "75"),
+    ("Controller", "TerrainVibration"): ("0", "30"),
+    ("Controller", "TractionVibration"): ("0", "45"),
+}
+
 
 def config_path():
     if sys.platform == "win32":
@@ -52,6 +68,64 @@ def config_path():
     else:
         base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
     return base / "dethrace/dethrace.ini"
+
+
+def game_directory(folder, edition="Carmageddon"):
+    try:
+        folder = Path(folder).expanduser().resolve()
+        if folder.name.lower() == "data":
+            folder = folder.parent
+        data = folder / "DATA"
+        if (data / "GENERAL.TXT").is_file() and (
+                (data / "RACES/CASTLE.TXT").is_file() == (edition == "Splat Pack")):
+            return folder
+    except (OSError, ValueError, RuntimeError):
+        pass
+    return None
+
+
+def detect_game(prefs, executable, edition="Carmageddon"):
+    values = prefs.values
+    default = values.get(("General", "DefaultGame"))
+    candidates = [values.get(("Launcher", EDITIONS[edition])),
+                  values.get(("Games", default)), os.getenv("DETHRACE_ROOT_DIR"),
+                  executable.parent, Path.cwd(), prefs.path.parent]
+    candidates.extend(value for (section, _), value in values.items() if section == "Games")
+    candidates.extend(values.get(("Launcher", key)) for key in EDITIONS.values())
+    for candidate in filter(None, candidates):
+        folder = game_directory(candidate, edition)
+        if folder:
+            return folder
+    if sys.platform == "win32":
+        import winreg
+        drive = Path(os.getenv("SystemDrive", "C:") + "/")
+        bases = [drive, drive / "GOG Games", drive / "Program Files (x86)/GOG Galaxy/Games",
+                 drive / "Program Files (x86)/Steam/steamapps/common"]
+        for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+            for view in (winreg.KEY_WOW64_32KEY, winreg.KEY_WOW64_64KEY):
+                try:
+                    with winreg.OpenKey(hive, r"Software\Valve\Steam", 0, winreg.KEY_READ | view) as key:
+                        bases.append(Path(winreg.QueryValueEx(key, "SteamPath")[0]) / "steamapps/common")
+                except OSError:
+                    pass
+    else:
+        bases = [Path.home() / path for path in (".steam/steam/steamapps/common", ".local/share/Steam/steamapps/common",
+                                                "Library/Application Support/Steam/steamapps/common", "GOG Games")]
+    for base in bases:
+        for name in ("Carmageddon", "Carmageddon Max Pack", "Carmageddon Splat Pack", "Splat Pack"):
+            candidates.append(base / name)
+    names = ("CARMA",) if edition == "Carmageddon" else ("SPLAT", "SPLATPACK", "Splat Pack")
+    for candidate in filter(None, candidates):
+        root = Path(candidate)
+        for parent in (root, root.parent):
+            for name in names:
+                folder = game_directory(parent / name, edition)
+                if folder:
+                    return folder
+        folder = game_directory(root, edition)
+        if folder:
+            return folder
+    return None
 
 
 class Preferences:
@@ -149,14 +223,15 @@ class Launcher:
         banner.create_text(548, 41, text="LAUNCHER", anchor="e", fill=SOFT, font=("Helvetica", 10, "bold"))
         tabs = ttk.Notebook(root)
         tabs.pack(fill="both", padx=24)
-        handling, test_drive, controller, vibration, camera_tab, display, hud, extras = [
-            ttk.Frame(tabs, padding=24) for _ in range(8)
+        home, handling, test_drive, controller, vibration, camera_tab, display, hud, extras = [
+            ttk.Frame(tabs, padding=24) for _ in range(9)
         ]
-        for tab, title in zip((handling, test_drive, controller, vibration, camera_tab, display, hud, extras),
-                              ("Handling", "Test Drive", "Controller", "Vibration", "Camera", "Display", "HUD", "Extras")):
+        for tab, title in zip((home, handling, test_drive, controller, vibration, camera_tab, display, hud, extras),
+                              ("Play", "Handling", "Test Drive", "Controller", "Vibration", "Camera", "Display", "HUD", "Extras")):
             tabs.add(tab, text=title)
             tab.columnconfigure(0, weight=1)
 
+        self.build_home(home)
         self.modern = self.field("General", "ModernHandling", "0")
         for i, (name, detail) in enumerate([
             ("Classic", "Original steering and keyboard controls."),
@@ -293,19 +368,95 @@ class Launcher:
                 row=i, column=0, sticky="w", pady=7)
         self.modern.trace_add("write", self.refresh)
         self.refresh()
+        for pair in PRESETS:
+            self.fields[pair].trace_add("write", self.update_preset)
+        self.update_preset()
         bar = tk.Frame(root, bg=BG)
         bar.pack(fill="x", padx=24, pady=20)
         self.status = tk.Label(bar, bg=BG, fg=SOFT)
         self.status.pack(side="left")
+        self.games = {}
+        self.game_button = ttk.Button(bar, command=self.select_game, width=24)
+        self.game_button.pack(side="left", padx=8)
+        self.change_edition()
         self.build_test_drive(test_drive)
         launch = ttk.Button(bar, style="Play.TButton",
                             command=lambda: self.play(circuit=tabs.select() == str(test_drive)))
-        launch.pack(side="right")
+        save = ttk.Button(bar, text="Save", command=self.save)
+
         def update_launch(*_):
+            if tabs.select() == str(home):
+                launch.pack_forget()
+                save.pack_forget()
+                return
             launch.configure(text="Start Test Drive" if tabs.select() == str(test_drive) else "Play game")
+            launch.pack(side="right")
+            save.pack(side="right", padx=10)
         tabs.bind("<<NotebookTabChanged>>", update_launch)
         update_launch()
-        ttk.Button(bar, text="Save", command=self.save).pack(side="right", padx=10)
+
+    def build_home(self, home):
+        self.preset = tk.StringVar(self.root)
+        home.rowconfigure(0, weight=1)
+        panel = ttk.Frame(home)
+        panel.grid(row=0, column=0)
+        edition = self.prefs.values.get(("Launcher", "Edition"), "Carmageddon")
+        self.edition = tk.StringVar(self.root, edition if edition in EDITIONS else "Carmageddon")
+        row = ttk.Frame(panel)
+        row.pack(fill="x", pady=(0, 24))
+        for name in EDITIONS:
+            ttk.Radiobutton(row, text=name, value=name, variable=self.edition,
+                            command=self.change_edition).pack(side="left", padx=(0, 18))
+        for index, (name, detail) in enumerate((
+            ("Classic", "Original steering, chase camera and HUD."),
+            ("Modern", "Gamepad driving, updated physics, camera and HUD,\n"
+                       "desktop resolution, dynamic shadows and vibration."),
+        )):
+            ttk.Radiobutton(panel, text=name, variable=self.preset, value=name,
+                            command=lambda choice=index: self.apply_preset(choice)).pack(anchor="w")
+            ttk.Label(panel, text=detail, foreground=SOFT).pack(anchor="w", padx=24, pady=(5, 24))
+        self.custom = ttk.Radiobutton(panel, text="Custom", variable=self.preset, value="Custom")
+        self.play_button = ttk.Button(panel, text="Play game", style="Play.TButton", command=self.play)
+        self.play_button.pack(fill="x", pady=12)
+
+    def apply_preset(self, index):
+        for pair, values in PRESETS.items():
+            self.fields[pair].set(values[index])
+
+    def update_preset(self, *_):
+        for index, name in enumerate(("Classic", "Modern")):
+            if all(self.fields[pair].get() == values[index] for pair, values in PRESETS.items()):
+                self.preset.set(name)
+                self.custom.pack_forget()
+                return
+        self.preset.set("Custom")
+        if not self.custom.winfo_manager():
+            self.custom.pack(anchor="w", before=self.play_button)
+
+    def change_edition(self):
+        edition = self.edition.get()
+        self.game = self.games.get(edition) or detect_game(self.prefs, self.executable, edition)
+        self.show_game()
+
+    def show_game(self):
+        edition = self.edition.get()
+        self.games[edition] = self.game
+        self.game_button.configure(text=f"Game: {self.game.name}" if self.game else f"Choose {edition}…")
+        self.status.configure(text="")
+
+    def select_game(self):
+        edition = self.edition.get()
+        selected = filedialog.askdirectory(title=f"Select the {edition} folder containing DATA",
+                                           initialdir=str(self.game or self.executable.parent))
+        if not selected:
+            return False
+        folder = game_directory(selected, edition)
+        if not folder:
+            messagebox.showerror("Game folder", f"Choose the {edition} folder containing DATA/GENERAL.TXT.")
+            return False
+        self.game = folder
+        self.show_game()
+        return True
 
     def build_test_drive(self, tab):
         ttk.Label(tab, text="CHOOSE A MAP", foreground=ACCENT).grid(
@@ -417,6 +568,13 @@ class Launcher:
     def save(self):
         try:
             changes = {}
+            edition = self.edition.get()
+            if edition != self.prefs.values.get(("Launcher", "Edition"), "Carmageddon"):
+                changes["Launcher", "Edition"] = edition
+            for name, folder in self.games.items():
+                key = "Launcher", EDITIONS[name]
+                if folder and str(folder) != self.prefs.values.get(key):
+                    changes[key] = str(folder)
             for pair, var in self.fields.items():
                 value = var.get()
                 if value == self.initial[pair]:
@@ -474,6 +632,11 @@ class Launcher:
             if not selected:
                 return
             self.executable = Path(selected)
+        if not circuit and not (self.game and game_directory(self.game, self.edition.get())):
+            self.game = detect_game(self.prefs, self.executable, self.edition.get())
+            self.show_game()
+            if not self.game and not self.select_game():
+                return
         if self.save():
             try:
                 command = [str(self.executable)]
@@ -485,6 +648,8 @@ class Launcher:
                     pace = ("Slow", "Normal", "Fast").index(self.fields["TestDrive", "Pace"].get())
                     command.extend(["--map", self.track.get(), "--ai", self.fields["TestDrive", "Opponents"].get(),
                                     "--pace", str(pace), "--fps", self.fields["TestDrive", "FrameCap"].get()])
+                else:
+                    command.extend(["--dir", str(self.game)])
                 subprocess.Popen(command, cwd=self.executable.parent)
                 if not circuit:
                     self.root.destroy()
