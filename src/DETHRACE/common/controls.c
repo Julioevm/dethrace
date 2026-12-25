@@ -1183,12 +1183,24 @@ void CheckLoadSave(void) {
     }
 }
 
+static tHarness_gamepad ReadDrivingGamepad(void) {
+    tHarness_gamepad pad = { 0 };
+    if (ModernHandlingEnabled() && gHarness_platform.GetGamepadState) {
+        gHarness_platform.GetGamepadState(&pad);
+    }
+    return pad;
+}
+
 // IDA: void __usercall CheckToggles(int pRacing@<EAX>)
 // FUNCTION: CARM95 0x004a198a
 void CheckToggles(int pRacing) {
+    tHarness_gamepad pad = { 0 };
     int i;
     int new_state;
 
+    if (pRacing && !gAction_replay_mode) {
+        pad = ReadDrivingGamepad();
+    }
     for (i = 0; i < COUNT_OF(gToggle_array); i++) {
         if ((!gToggle_array[i].in_game_only || pRacing)
             && ((!gTyping && !gEntering_message) || gToggle_array[i].key2 != -2)) {
@@ -1203,6 +1215,12 @@ void CheckToggles(int pRacing) {
                         new_state = 1;
                     }
                 }
+            }
+            if ((pad.recovery && gToggle_array[i].key1 == KEYMAP_RECOVERY)
+                || (pad.map && gToggle_array[i].key1 == KEYMAP_MAP)
+                || (pad.mirror && gToggle_array[i].key1 == KEYMAP_MIRROR)
+                || (pad.cockpit && gToggle_array[i].key1 == KEYMAP_COCKPIT)) {
+                new_state = 1;
             }
             if (gToggle_array[i].on_last_time != new_state) {
                 gToggle_array[i].on_last_time = new_state;
@@ -1575,7 +1593,7 @@ void CheckOtherRacingKeys(void) {
         NetPlayerStatusChanged(ePlayer_status_racing);
     }
 
-    if ((gAuto_repair || KeyIsDown(KEYMAP_REPAIR)) && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it && !gEntering_message) {
+    if ((gAuto_repair || KeyIsDown(KEYMAP_REPAIR) || ReadDrivingGamepad().repair) && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it && !gEntering_message) {
         if (!gAuto_repair && gRepair_last_time == 0 && GetTotalTime() - gLast_repair_time < 1200) {
             gAuto_repair = 1;
         }
@@ -1977,9 +1995,7 @@ void PollCarControls(tU32 pTime_difference) {
         c->keys = keys;
         c->joystick = joystick;
     } else {
-        if (ModernHandlingEnabled() && gHarness_platform.GetGamepadState) {
-            gHarness_platform.GetGamepadState(&pad);
-        }
+        pad = ReadDrivingGamepad();
         if (gKey_mapping[46] < 115 && gKey_mapping[47] < 115) {
             if (KeyIsDown(46)) {
                 keys.left = 1;

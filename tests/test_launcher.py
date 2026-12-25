@@ -108,7 +108,9 @@ class LauncherTest(unittest.TestCase):
         popen.assert_not_called()
         app.reset_mapping()
         self.assertFalse(orbit.instate(["disabled"]))
-        app.choices["Horn"][0].set("Y / Triangle")
+        self.assertEqual(app.choices["Repair"][0].get(), "Y / Triangle")
+        self.assertEqual(app.choices["Recovery"][0].get(), "Back / Select")
+        app.choices["Horn"][0].set("D-pad left")
         app.fields["General", "SteeringSensitivity"].set("1.25")
         app.fields["Sound", "Enabled"].set("0")
         self.assertEqual(app.fields["Controller", "MenuNavigation"].get(), "1")
@@ -129,7 +131,7 @@ class LauncherTest(unittest.TestCase):
             ("Display", "VehicleShadows"): "High",
             ("HUD", "Style"): "Modern", ("HUD", "Scale"): "125", ("HUD", "SafeArea"): "6",
             ("Camera", "LookAhead"): "High", ("Camera", "FixedFOV"): "1",
-            ("Controller", "Horn"): "North", ("Sound", "Enabled"): "0",
+            ("Controller", "Horn"): "Left", ("Sound", "Enabled"): "0",
             ("Controller", "MenuNavigation"): "0", ("Controller", "ImpactVibration"): "75",
             ("Controller", "TerrainVibration"): "30", ("Controller", "TractionVibration"): "45",
         })

@@ -63,6 +63,11 @@ int main(void) {
     GamepadDefaults(&bindings);
     GamepadPoll(&bindings, read_input, &state);
     assert(state.camera_x == -20000);
+    assert(bindings.inputs[kRecovery] == kBack && !state.recovery && state.repair);
+    GamepadBind(&bindings, "Recovery", "LeftTrigger");
+    GamepadBind(&bindings, "Repair", "None");
+    GamepadPoll(&bindings, read_input, &state);
+    assert(state.recovery && !state.repair);
     assert(state.brake == 16000 && state.steering == 0 && state.throttle == 0);
     GamepadBind(&bindings, "Steer", "RightX");
     GamepadBind(&bindings, "Steer", "South");

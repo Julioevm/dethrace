@@ -97,6 +97,11 @@ Brake = LeftTrigger
 Handbrake = South
 Horn = East
 ShiftDown = West
+Recovery = Back
+Repair = North
+Map = Up
+Mirror = Down
+Cockpit = Right
 
 [Games]
 c1 = /opt/carma/c1
@@ -207,6 +212,11 @@ The default driving mapping is shown below. In `[Controller]`, use `LeftX` or `R
 | Bottom face button (A / Cross) | Handbrake |
 | Right face button (B / Circle) | Horn |
 | Left face button (X / Square) | Shift down / disable traction control under throttle |
+| Select / Back / View | Reset car (recovery) |
+| Top face button (Y / Triangle) | Hold to repair or double-tap for auto-repair |
+| D-pad up | Toggle map |
+| D-pad down | Toggle rear-view mirror |
+| D-pad right | Toggle cockpit view |
 
 Steering ignores the first 12.5% of stick travel and the triggers ignore about 3% of travel. The remaining range scales linearly to full input.
 

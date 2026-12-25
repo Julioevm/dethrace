@@ -25,6 +25,11 @@ ACTIONS = [
     ("Handbrake", "Handbrake", "South"),
     ("Horn", "Horn", "East"),
     ("ShiftDown", "Shift down", "West"),
+    ("Recovery", "Reset car (recovery)", "Back"),
+    ("Repair", "Repair", "North"),
+    ("Map", "Map", "Up"),
+    ("Mirror", "Rear-view mirror", "Down"),
+    ("Cockpit", "Cockpit view", "Right"),
 ]
 STICKS = {"LeftX": "Left stick", "RightX": "Right stick"}
 BUTTONS = {
@@ -200,10 +205,10 @@ class Launcher:
             ttk.Combobox(controller, state="readonly", values=list(options.values()),
                          textvariable=var, width=21).grid(row=i, column=1, pady=4)
         ttk.Button(controller, text="Reset mapping", command=self.reset_mapping).grid(
-            row=7, column=1, sticky="e", pady=(12, 0))
+            row=len(ACTIONS) + 1, column=1, sticky="e", pady=(12, 0))
         ttk.Checkbutton(controller, text="Controller menu navigation",
                         variable=self.field("Controller", "MenuNavigation", "1")).grid(
-            row=7, column=0, sticky="w", pady=(12, 0))
+            row=len(ACTIONS) + 1, column=0, sticky="w", pady=(12, 0))
         self.vibration_settings = (("ImpactVibration", "Impacts (%)", "0", 0, 100),
                                    ("TerrainVibration", "Rough terrain (%)", "0", 0, 100),
                                    ("TractionVibration", "Traction loss (%)", "0", 0, 100))
