@@ -2,7 +2,8 @@
 #define HARNESS_GAMEPAD_H
 
 typedef enum {
-    kSteer, kAccelerate, kBrake, kHandbrake, kHorn, kShiftDown, kActionCount
+    kSteer, kAccelerate, kBrake, kHandbrake, kHorn, kShiftDown, kRecovery, kRepair,
+    kMap, kMirror, kCockpit, kActionCount
 } tDriveAction;
 
 // The standard button values match SDL_GamepadButton.
@@ -29,6 +30,11 @@ typedef struct tHarness_gamepad {
     int handbrake;
     int horn;
     int change_down;
+    int recovery;
+    int repair;
+    int map;
+    int mirror;
+    int cockpit;
 } tHarness_gamepad;
 
 void GamepadPoll(const tDriveBindings* bindings, int (*read_input)(tDriveInput), tHarness_gamepad* state);

@@ -99,6 +99,38 @@ static void check_virtual_gamepad(tHarness_platform* platform, SDL_WindowID wind
     press_button(platform, joystick, SDL_GAMEPAD_BUTTON_EAST, false);
     assert(platform->GetGamepadMenuActions() == kMenuBack);
 
+    GamepadDefaults(&harness_game_config.bindings);
+    tHarness_gamepad pad = { 0 };
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_BACK, true);
+    platform->GetGamepadState(&pad);
+    assert(pad.recovery && !pad.repair);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_BACK, false);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_NORTH, true);
+    platform->GetGamepadState(&pad);
+    assert(!pad.recovery && pad.repair);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_NORTH, false);
+    platform->GetGamepadState(&pad);
+    assert(!pad.recovery && !pad.repair);
+    assert(!platform->GetGamepadMenuActions());
+
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_DPAD_UP, true);
+    platform->GetGamepadState(&pad);
+    assert(pad.map && !pad.mirror && !pad.cockpit);
+    assert(platform->GetGamepadMenuActions() == kMenuUp);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_DPAD_UP, false);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, true);
+    platform->GetGamepadState(&pad);
+    assert(!pad.map && pad.mirror && !pad.cockpit);
+    assert(platform->GetGamepadMenuActions() == kMenuDown);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_DPAD_DOWN, false);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, true);
+    platform->GetGamepadState(&pad);
+    assert(!pad.map && !pad.mirror && pad.cockpit);
+    assert(platform->GetGamepadMenuActions() == kMenuRight);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, false);
+    platform->GetGamepadState(&pad);
+    assert(!pad.map && !pad.mirror && !pad.cockpit);
+
     assert(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTY, -22000));
     SDL_UpdateJoysticks();
     platform->ProcessWindowMessages();

@@ -2,12 +2,12 @@
 #include <string.h>
 
 void GamepadDefaults(tDriveBindings* bindings) {
-    static const tDriveBindings defaults = { { kLeftX, kRightTrigger, kLeftTrigger, kSouth, kEast, kWest } };
+    static const tDriveBindings defaults = { { kLeftX, kRightTrigger, kLeftTrigger, kSouth, kEast, kWest, kBack, kNorth, kPadUp, kPadDown, kPadRight } };
     *bindings = defaults;
 }
 
 void GamepadBind(tDriveBindings* bindings, const char* action, const char* input) {
-    static const char* const actions[] = { "Steer", "Accelerate", "Brake", "Handbrake", "Horn", "ShiftDown" };
+    static const char* const actions[] = { "Steer", "Accelerate", "Brake", "Handbrake", "Horn", "ShiftDown", "Recovery", "Repair", "Map", "Mirror", "Cockpit" };
     static const char* const inputs[] = {
         "South", "East", "West", "North", "Back", "Guide", "Start",
         "LeftStick", "RightStick", "LeftShoulder", "RightShoulder",
@@ -39,6 +39,11 @@ void GamepadPoll(const tDriveBindings* bindings, int (*read_input)(tDriveInput),
     state->handbrake = read_input(inputs[kHandbrake]) > 1024;
     state->horn = read_input(inputs[kHorn]) > 1024;
     state->change_down = read_input(inputs[kShiftDown]) > 1024;
+    state->recovery = read_input(inputs[kRecovery]) > 1024;
+    state->repair = read_input(inputs[kRepair]) > 1024;
+    state->map = read_input(inputs[kMap]) > 1024;
+    state->mirror = read_input(inputs[kMirror]) > 1024;
+    state->cockpit = read_input(inputs[kCockpit]) > 1024;
 }
 
 void GamepadMenuReset(tGamepadMenu* menu, unsigned int held) {

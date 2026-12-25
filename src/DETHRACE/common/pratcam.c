@@ -440,9 +440,10 @@ void DisposePratcam(void) {
 
 // IDA: void __usercall DoPratcam(tU32 pThe_time@<EAX>)
 // FUNCTION: CARM95 0x0044e2e6
-void DoPratcam(tU32 pThe_time) {
+void DoPratcam(tU32 pThe_time, int modern_hud) {
     int i;
     int offset;
+    int frame_shift = 0;
     int y_offset;
     int top_border_height;
     int prat_cam_move_width;
@@ -462,13 +463,17 @@ void DoPratcam(tU32 pThe_time) {
         y_offset = 0;
     }
 
-    right_hand = gProgram_state.current_car.prat_left > gBack_screen->width / 2;
+    right_hand = !modern_hud && gProgram_state.current_car.prat_left > gBack_screen->width / 2;
     left_image = gProgram_state.current_car.prat_cam_left;
     right_image = gProgram_state.current_car.prat_cam_right;
+    if (modern_hud) {
+        // Anchor the outside of the frame to the left edge.
+        frame_shift = (left_image ? left_image->width : 0) - gProgram_state.current_car.prat_left;
+    }
     if (right_hand) {
         prat_cam_move_width = gBack_screen->width - gProgram_state.current_car.prat_left + (left_image != NULL ? left_image->width : 0);
     } else {
-        prat_cam_move_width = gProgram_state.current_car.prat_right + (right_image != NULL ? right_image->width : 0);
+        prat_cam_move_width = gProgram_state.current_car.prat_right + frame_shift + (right_image != NULL ? right_image->width : 0);
     }
     time_diff = pThe_time - gProgram_state.pratcam_move_start;
     if (time_diff > 400) {
@@ -492,7 +497,7 @@ void DoPratcam(tU32 pThe_time) {
         offset = prat_cam_move_width - offset;
     }
     if (!right_hand) {
-        offset = -offset;
+        offset = frame_shift - offset;
     }
     old_last_time = gLast_pratcam_frame_time;
 
