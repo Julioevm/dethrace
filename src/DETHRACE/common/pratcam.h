@@ -48,7 +48,7 @@ void InitPratcam(void);
 
 void DisposePratcam(void);
 
-void DoPratcam(tU32 pThe_time);
+void DoPratcam(tU32 pThe_time, int modern_hud);
 
 void TestPratCam(int pIndex);
 

@@ -2333,7 +2333,7 @@ void RenderAFrame(int pDepth_mask_on) {
         }
         DoDamageScreen(the_time);
         if (!gAction_replay_mode || gAR_fudge_headups) {
-            DoPratcam(the_time);
+            DoPratcam(the_time, modern_hud);
             if (modern_hud) {
                 if (DrawModernHudMessages(the_time, hud_messages)) {
                     hud.messages = hud_messages;
