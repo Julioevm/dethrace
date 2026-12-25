@@ -29,7 +29,9 @@ class LauncherTest(unittest.TestCase):
         binary = self.path.with_name("dethrace")
         binary.touch()
         app = Launcher(root, Preferences(self.path), binary)
-        root.update()
+        with patch.object(root, "report_callback_exception") as callback_error:
+            root.update()
+            callback_error.assert_not_called()
         self.assertEqual(app.fields["General", "ChaseCamera"].get(), "Classic")
         self.assertEqual(app.hud_style.get(), "Classic")
         self.assertTrue(all(box.instate(["disabled"]) for box in app.hud_tuners))
