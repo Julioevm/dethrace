@@ -35,6 +35,11 @@ BUTTONS = {
     "Up": "D-pad up", "Down": "D-pad down", "Left": "D-pad left", "Right": "D-pad right",
     "Back": "Back / Select", "Start": "Start", "Guide": "Guide",
 }
+TRACKS = {
+    "derby": ("Derby Bowl", "Ram rivals in a circular arena. Protect your sides and be the last car running."),
+    "eight": ("Figure Eight", "Race both loops and watch for crossing traffic at the central intersection."),
+    "oval": ("Test Oval", "Compare jumps, bumps and braking on a timed oval with two long straights."),
+}
 TUNING = [("SteeringSensitivity", "Steering sensitivity"),
           ("SelfCentringSpeed", "Self-centring speed")]
 
@@ -144,11 +149,11 @@ class Launcher:
         banner.create_text(548, 41, text="LAUNCHER", anchor="e", fill=SOFT, font=("Helvetica", 10, "bold"))
         tabs = ttk.Notebook(root)
         tabs.pack(fill="both", padx=24)
-        handling, controller, vibration, camera_tab, display, hud, extras = [
-            ttk.Frame(tabs, padding=24) for _ in range(7)
+        handling, test_drive, controller, vibration, camera_tab, display, hud, extras = [
+            ttk.Frame(tabs, padding=24) for _ in range(8)
         ]
-        for tab, title in zip((handling, controller, vibration, camera_tab, display, hud, extras),
-                              ("Handling", "Controller", "Vibration", "Camera", "Display", "HUD", "Extras")):
+        for tab, title in zip((handling, test_drive, controller, vibration, camera_tab, display, hud, extras),
+                              ("Handling", "Test Drive", "Controller", "Vibration", "Camera", "Display", "HUD", "Extras")):
             tabs.add(tab, text=title)
             tab.columnconfigure(0, weight=1)
 
@@ -292,9 +297,87 @@ class Launcher:
         bar.pack(fill="x", padx=24, pady=20)
         self.status = tk.Label(bar, bg=BG, fg=SOFT)
         self.status.pack(side="left")
-        ttk.Button(bar, text="Play game", style="Play.TButton", command=self.play).pack(side="right")
-        ttk.Button(bar, text="Test circuit", command=lambda: self.play(circuit=True)).pack(side="right", padx=(10, 0))
+        self.build_test_drive(test_drive)
+        launch = ttk.Button(bar, style="Play.TButton",
+                            command=lambda: self.play(circuit=tabs.select() == str(test_drive)))
+        launch.pack(side="right")
+        def update_launch(*_):
+            launch.configure(text="Start Test Drive" if tabs.select() == str(test_drive) else "Play game")
+        tabs.bind("<<NotebookTabChanged>>", update_launch)
+        update_launch()
         ttk.Button(bar, text="Save", command=self.save).pack(side="right", padx=10)
+
+    def build_test_drive(self, tab):
+        ttk.Label(tab, text="CHOOSE A MAP", foreground=ACCENT).grid(
+            row=0, column=0, sticky="w", pady=(0, 10))
+        ttk.Label(tab, text="No game files required", foreground=SOFT).grid(
+            row=0, column=1, sticky="e", pady=(0, 10))
+        maps = ttk.Frame(tab)
+        maps.grid(row=1, column=0, columnspan=2, sticky="ew")
+        self.track = self.field("TestDrive", "Map", "derby")
+        if self.track.get() not in TRACKS:
+            self.track.set("derby")
+        previews = {}
+        for i, (key, (name, _)) in enumerate(TRACKS.items()):
+            maps.columnconfigure(i, weight=1, uniform="tracks")
+            canvas = tk.Canvas(maps, width=160, height=119, bg=BG, highlightthickness=2,
+                               cursor="hand2", takefocus=True)
+            canvas.grid(row=0, column=i, padx=4, sticky="ew")
+            for event in ("<Button-1>", "<Return>", "<space>"):
+                canvas.bind(event, lambda _, value=key: self.track.set(value))
+            previews[key] = canvas
+
+            def paint(event, surface=canvas, course=key, title=name):
+                x = event.width / 2
+                surface.delete("all")
+                for width, color in [(13, "#384858"), (2, "#5fe1d4")]:
+                    style = dict(width=width, outline=color)
+                    if course == "derby":
+                        surface.create_oval(x-30, 14, x+30, 74, **style)
+                    elif course == "eight":
+                        for side in (-1, 1):
+                            surface.create_oval(x+side*25-25, 19, x+side*25+25, 69, **style)
+                    else:
+                        for offset, start in ((-31, 90), (31, -90)):
+                            surface.create_arc(x+offset-23, 21, x+offset+23, 67, start=start,
+                                               extent=180, style=tk.ARC, **style)
+                        for y in (21, 67):
+                            surface.create_line(x-31, y, x+31, y, width=width, fill=color)
+                y = {"oval": 21, "derby": 74, "eight": 44}[course]
+                surface.create_rectangle(x-4, y-4, x+4, y+4, fill=ACCENT, outline="")
+                surface.create_text(x, 100, text=title, fill=INK, font=("Helvetica", 11, "bold"))
+            canvas.bind("<Configure>", paint)
+
+        description = ttk.Label(tab, wraplength=565, foreground=INK)
+        description.grid(row=2, column=0, columnspan=2, sticky="w", pady=15)
+        settings = [
+            ("Opponents", "AI opponents", "5", tuple(str(i) for i in range(8))),
+            ("Pace", "AI pace", "Normal", ("Slow", "Normal", "Fast")),
+            ("FrameCap", "Frame cap (fps)", "60", ("30", "60", "120")),
+        ]
+        for row, (key, label, default, values) in enumerate(settings, 3):
+            var = self.field("TestDrive", key, default)
+            if var.get() not in values:
+                var.set(default)
+            ttk.Label(tab, text=label).grid(row=row, column=0, sticky="w")
+            box = ttk.Combobox(tab, values=values, textvariable=var, width=16, state="readonly")
+            box.grid(row=row, column=1, sticky="e", pady=4)
+            if key == "Pace":
+                pace = box
+        opponents = self.fields["TestDrive", "Opponents"]
+
+        def update_track(*_):
+            for key, preview in previews.items():
+                preview.configure(highlightbackground=ACCENT if key == self.track.get() else PANEL)
+            description.configure(text=TRACKS[self.track.get()][1])
+            pace.configure(state="disabled" if opponents.get() == "0" else "readonly")
+        self.track.trace_add("write", update_track)
+        opponents.trace_add("write", update_track)
+        update_track()
+        ttk.Label(tab, foreground=SOFT, wraplength=540,
+                  text="Uses your Handling settings. Press C or M to compare presets, R to restart "
+                       "and Esc to exit. Choose 0 opponents for solo practice.").grid(
+            row=6, column=0, columnspan=2, sticky="w", pady=(15, 0))
 
     def field(self, section, key, default, options=None):
         pair = section, key
@@ -399,8 +482,12 @@ class Launcher:
                     command.extend(self.fields["General", key].get() for key in (
                         "ModernHandling", "SuspensionDamping", "CollisionResponse",
                         "SteeringSensitivity", "SelfCentringSpeed"))
+                    pace = ("Slow", "Normal", "Fast").index(self.fields["TestDrive", "Pace"].get())
+                    command.extend(["--map", self.track.get(), "--ai", self.fields["TestDrive", "Opponents"].get(),
+                                    "--pace", str(pace), "--fps", self.fields["TestDrive", "FrameCap"].get()])
                 subprocess.Popen(command, cwd=self.executable.parent)
-                self.root.destroy()
+                if not circuit:
+                    self.root.destroy()
             except OSError as exc:
                 messagebox.showerror("Could not start Dethrace", str(exc))
 

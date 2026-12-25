@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.launcher import Launcher, Preferences, tk
+from tools.launcher import Launcher, Preferences, tk, ttk
 
 
 class LauncherTest(unittest.TestCase):
@@ -49,9 +49,25 @@ class LauncherTest(unittest.TestCase):
         app.modern.set("1")
         app.fields["General", "CollisionResponse"].set("1")
         app.fields["General", "SteeringSensitivity"].set("1.2")
-        app.play(circuit=True)
+        self.addCleanup(root.destroy)
+        self.assertEqual(app.track.get(), "derby")
+        tabs = next(w for w in root.winfo_children() if isinstance(w, ttk.Notebook))
+        tabs.select(next(t for t in tabs.tabs() if tabs.tab(t, "text") == "Test Drive"))
+        root.update()
+        frame = root.nametowidget(tabs.select())
+        cards = next(w for w in frame.winfo_children() if isinstance(w, ttk.Frame))
+        cards.winfo_children()[1].event_generate("<Button-1>")
+        self.assertEqual(app.track.get(), "eight")
+        app.fields["TestDrive", "Opponents"].set("3")
+        app.fields["TestDrive", "Pace"].set("Fast")
+        app.fields["TestDrive", "FrameCap"].set("120")
+        button = next(w for parent in root.winfo_children() for w in parent.winfo_children()
+                      if isinstance(w, ttk.Button) and w.cget("text") == "Start Test Drive")
+        button.invoke()
+        self.assertEqual(Preferences(self.path).values["TestDrive", "Map"], "eight")
         popen.assert_called_once_with(
-            [str(binary), "--circuit", "--handling", "1", "0", "1", "1.2", "1.0"],
+            [str(binary), "--circuit", "--handling", "1", "0", "1", "1.2", "1.0",
+             "--map", "eight", "--ai", "3", "--pace", "2", "--fps", "120"],
             cwd=binary.parent)
 
     @patch("tools.launcher.subprocess.Popen")

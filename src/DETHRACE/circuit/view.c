@@ -1,7 +1,9 @@
 #include "view.h"
 #include "constants.h"
 #include "globvars.h"
+#include "globvrkm.h"
 #include "harness/config.h"
+#include "traffic.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,7 +18,8 @@ static SDL_Texture* screen;
 static Uint32 pixels[H][W];
 static float depth[H][W];
 static float eyeX, eyeY, eyeZ, sn, cs;
-static const tCar_spec* const car = &gProgram_state.current_car;
+static const tCar_spec* car;
+static const Uint32 paint[] = { 0xffb02c, 0x33bfff, 0xff4a61, 0xb38bff, 0xa4e950, 0x31e1bf, 0xff78c1, 0xf4f3df };
 
 typedef struct {
     float x, y, z;
@@ -124,14 +127,16 @@ static void Box(float x, float y, float z, float w, float h, float l, Uint32 top
 }
 
 static void DrawCar(void) {
-    Box(0, .23f, 0, .94f, .58f, 2.12f, 0xffb02c, 0xeb6422, 0xec6819);
+    Uint32 body = paint[car->index], side = (body >> 1) & 0x7f7f7f;
+    Box(0, .23f, 0, .94f, .58f, 2.12f, body, side, car->index ? body : 0xec6819);
     Box(0, .19f, 0, .96f, .15f, 2.16f, 0x384051, 0x192132, 0x22283b);
-    Box(0, .81f, -.06f, .78f, .5f, .97f, 0xffb02c, 0x224357, 0x142a43);
+    Box(0, .81f, -.06f, .78f, .5f, .97f, body, 0x224357, 0x142a43);
     Face(Body(-.78f, 1.31f, .91f), Body(.78f, 1.31f, .91f),
         Body(.81f, .81f, 1.44f), Body(-.81f, .81f, 1.44f), 0x294962);
     Box(0, .46f, 2.12f, .88f, .24f, .03f, 0x303144, 0x161e2d, 0x161e2d);
     Box(0, .38f, 2.16f, .19f, .12f, .01f, 0xf0edde, 0xf0edde, 0xf0edde);
     for (int s = -1; s <= 1; s += 2) {
+        Box(s * .57f, .51f, -2.14f, .22f, .14f, .025f, 0xffedcd, 0xffedcd, 0xffedcd);
         Uint32 light = car->keys.dec || car->keys.brake ? 0xffe6bd : 0xff3345;
         Box(s * .57f, .51f, 2.16f, .24f, .14f, .02f, 0xfb5450, 0x991926, light);
         Box(s * .68f, .8f, 1.9f, .04f, .19f, .09f, 0x20283b, 0x20283b, 0x20283b);
@@ -204,6 +209,64 @@ static void Shadow(void) {
     Face(p[0], p[1], p[2], p[3], 0x232e40);
 }
 
+static void Ring(float r, float y, float width, Uint32 color) {
+    for (int i = 0; i < 64; i++) {
+        float a = i * PI_F / 32, b = (i + 1) * PI_F / 32;
+        Face(V(r * cosf(a), y, r * sinf(a)), V(r * cosf(b), y, r * sinf(b)),
+            V((r + width) * cosf(b), y, (r + width) * sinf(b)), V((r + width) * cosf(a), y, (r + width) * sinf(a)), color);
+    }
+}
+
+static void Bowl(void) {
+    Ring(6, .03f, .42f, 0xf5dfb3);
+    Ring(23, .03f, .26f, 0xffac3d);
+    Ring(39, .03f, 1.3f, 0xf08839);
+    RoadMark(-40, -.12f, 80, .24f, 0xf5dfb3);
+    RoadMark(-.12f, -40, .24f, 80, 0xf5dfb3);
+    for (int i = 0; i < 64; i++) {
+        float a = i * PI_F / 32, b = (i + 1) * PI_F / 32;
+        for (int j = 0; j < 7; j++) {
+            float r = 43 + j * 1.6f, h = 2 + j * 1.05f;
+            Uint32 col = j == 6 ? 0x192331 : j % 2 ? 0x654958
+                                                   : 0x99544b;
+            Face(V(r * cosf(a), h, r * sinf(a)), V(r * cosf(b), h, r * sinf(b)),
+                V((r + 1.6f) * cosf(b), h + 1.05f, (r + 1.6f) * sinf(b)), V((r + 1.6f) * cosf(a), h + 1.05f, (r + 1.6f) * sinf(a)), col);
+        }
+        if (i % 4 == 0) {
+            float x = 48 * cosf(a), z = 48 * sinf(a);
+            float dx = sinf(a), dz = -cosf(a);
+            Face(V(x, 2, z), V(x + .4f * dx, 2, z + .4f * dz), V(x + .4f * dx, 14, z + .4f * dz), V(x, 14, z), 0x212535);
+            Face(V(x - 3 * dx, 12, z - 3 * dz), V(x + 3 * dx, 12, z + 3 * dz), V(x + 3 * dx, 14, z + 3 * dz), V(x - 3 * dx, 14, z - 3 * dz), 0xffedb5);
+        }
+    }
+}
+
+static void Crossing(void) {
+    for (int side = -1; side <= 1; side += 2) {
+        float x = side * LOOP_OFFSET;
+        for (int j = 0; j < 48; j += 2) {
+            float a = PI_F * (.25f + 1.5f * j / 48), b = a + PI_F / 32;
+            float r = LOOP_RADIUS;
+            Face(V(x - side * r * cosf(a), .02f, r * sinf(a)), V(x - side * r * cosf(b), .02f, r * sinf(b)),
+                V(x - side * (r + .3f) * cosf(b), .02f, (r + .3f) * sinf(b)), V(x - side * (r + .3f) * cosf(a), .02f, (r + .3f) * sinf(a)), 0xffefcf);
+        }
+        for (int i = 0; i < 64; i++) {
+            float a = i * PI_F / 32, b = (i + 1) * PI_F / 32;
+            Face(V(x, .02f, 0), V(x + 22 * cosf(a), .02f, 22 * sinf(a)), V(x + 22 * cosf(b), .02f, 22 * sinf(b)), V(x, .02f, 0), 0x769a76);
+            if (i % 8 == 0)
+                Pine(x + 14 * cosf(a), 14 * sinf(a), 8);
+        }
+        for (int i = -5; i <= 5; i++) {
+            float t = i * 4.f;
+            Face(V(t, .03f, side * t), V(t + 2, .03f, side * (t + 2)), V(t + 2.35f, .03f, side * (t + 2)), V(t + .35f, .03f, side * t), 0xffc156);
+        }
+        for (int i = -8; i <= 8; i++)
+            Pine(i * 12, side * (53 + i * i % 9), 8 + i * i % 5);
+    }
+    for (int i = 0; i < 20; i++)
+        RoadMark(-LOOP_OFFSET - LOOP_RADIUS - 10 + i, -7, 1, 1, i % 2 ? 0xffefcf : 0x192331);
+}
+
 static void Landscape(float heading) {
     memset(depth, 0, sizeof(depth));
     for (int x = 0; x < W; x++) {
@@ -224,6 +287,14 @@ static void Landscape(float heading) {
             p[k] = V(v[0], v[1], v[2]);
         }
         Face(p[0], p[1], p[2], p[3], circuitMesh[j].color);
+    }
+    if (session.course == Derby) {
+        Bowl();
+        return;
+    }
+    if (session.course == Eight) {
+        Crossing();
+        return;
     }
     for (int s = -1; s <= 1; s += 2) {
         for (int j = -90; j < 90; j += 6) {
@@ -280,34 +351,91 @@ static void Label(int x, int y, const char* text, int scale, Uint32 color) {
 static void Hud(const CircuitState* s) {
     char text[96];
     const Uint32 panel = 0x111d2e, mint = 0x50edd2, ivory = 0xf9f6ec;
-    Rect(16, 16, 196, 74, panel);
-    Rect(16, 16, 4, 74, mint);
-    Label(30, 27, "TEST CIRCUIT", 1, mint);
-    snprintf(text, sizeof(text), "LAP %02d", s->lap);
-    Label(30, 45, text, 2, ivory);
-    snprintf(text, sizeof(text), "%02u:%02u.%02u", s->elapsed / 60000, s->elapsed / 1000 % 60, s->elapsed / 10 % 100);
-    Label(135, 49, text, 1, ivory);
-    if (s->best)
-        snprintf(text, sizeof(text), "BEST %02u:%02u.%02u", s->best / 60000, s->best / 1000 % 60, s->best / 10 % 100);
-    else
-        strcpy(text, "BEST --:--.--");
-    Label(30, 72, text, 1, 0xa2b9cb);
-    snprintf(text, sizeof(text), "%d FPS", s->fps);
-    Label(142, 72, text, 1, 0xa2b9cb);
-
-    Rect(704, 16, 80, 148, panel);
-    Ink(0xb9cbd6);
-    for (int i = -1; i <= 1; i += 2) {
-        SDL_RenderLine(renderer, 744 + i * 21, 49, 744 + i * 21, 131);
-        for (int j = 0; j < 36; j++) {
-            float t = j * .08726646f, u = t + .08726646f;
-            SDL_RenderLine(renderer, 744 + 21 * cosf(t), 90 + i * (41 + 21 * sinf(t)), 744 + 21 * cosf(u), 90 + i * (41 + 21 * sinf(u)));
+    if (session.course == Derby) {
+        for (int i = 1; i < gNum_active_cars; i++) {
+            const tCar_spec* bot = gActive_car_list[i];
+            Vertex at = Camera(V(bot->pos.v[0] * WORLD_SCALE, bot->pos.v[1] * WORLD_SCALE + 1.4f, bot->pos.v[2] * WORLD_SCALE));
+            if (at.z < 3)
+                continue;
+            Vertex point = Project(at);
+            float width = SDL_clamp(660 / at.z, 18, 55);
+            Rect(point.x - width * .5f - 1, point.y - 1, width + 2, 5, panel);
+            Rect(point.x - width * .5f, point.y, width * session.health[bot->index] / 100, 3, paint[bot->index]);
         }
     }
-    Rect(721, 92, 4, 7, 0xff9f38);
-    Rect(763, 89, 4, 17, 0xff9f38);
-    Rect(719, 114, 9, 2, ivory);
-    Rect(741 + s->x * .456f, 87 + s->z * .456f, 7, 7, mint);
+    Rect(16, 16, 196, 74, panel);
+    Rect(16, 16, 4, 74, mint);
+    Label(30, 27, session.course == Derby ? "DERBY BOWL" : session.course == Eight ? "FIGURE EIGHT"
+                                                                                   : "TEST OVAL",
+        1, mint);
+    if (session.course == Derby) {
+        snprintf(text, sizeof(text), "HP %03d", session.health[0]);
+        Label(30, 42, text, 2, ivory);
+        Rect(30, 62, 165, 5, 0x394659);
+        Rect(30, 62, 1.65f * session.health[0], 5, session.health[0] > 30 ? mint : 0xff5457);
+        snprintf(text, sizeof(text), "RIVALS %d   HITS %d", session.remaining, session.hits);
+        Label(30, 73, text, 1, session.flash ? 0xffad33 : ivory);
+        snprintf(text, sizeof(text), "%d FPS", s->fps);
+        Label(142, 27, text, 1, 0xa2b9cb);
+        if (RoundOver()) {
+            Rect(240, 97, 320, 72, panel);
+            Label(264, 114, !session.health[0] ? session.remaining ? "WRECKED" : "DRAW" : "LAST CAR STANDING", 2, ivory);
+            Label(264, 145, "R  RESTART ROUND", 1, mint);
+        }
+    } else {
+        snprintf(text, sizeof(text), "LAP %02d", s->lap);
+        Label(30, 45, text, 2, ivory);
+        snprintf(text, sizeof(text), "%02u:%02u.%02u", s->elapsed / 60000, s->elapsed / 1000 % 60, s->elapsed / 10 % 100);
+        Label(135, 49, text, 1, ivory);
+        if (s->best)
+            snprintf(text, sizeof(text), "BEST %02u:%02u.%02u", s->best / 60000, s->best / 1000 % 60, s->best / 10 % 100);
+        else
+            strcpy(text, "BEST --:--.--");
+        Label(30, 72, text, 1, 0xa2b9cb);
+        snprintf(text, sizeof(text), "%d FPS", s->fps);
+        Label(142, 72, text, 1, 0xa2b9cb);
+
+        if (session.rivals) {
+            snprintf(text, sizeof(text), "RIVALS %d    HITS %d", session.rivals, session.hits);
+            Rect(16, 90, 196, 20, panel);
+            Label(30, 92, text, 1, session.flash ? 0xffad33 : mint);
+        }
+    }
+    if (session.course == Oval) {
+        Rect(704, 16, 80, 148, panel);
+        Ink(0xb9cbd6);
+        for (int i = -1; i <= 1; i += 2) {
+            SDL_RenderLine(renderer, 744 + i * 21, 49, 744 + i * 21, 131);
+            for (int j = 0; j < 36; j++) {
+                float t = j * .08726646f, u = t + .08726646f;
+                SDL_RenderLine(renderer, 744 + 21 * cosf(t), 90 + i * (41 + 21 * sinf(t)), 744 + 21 * cosf(u), 90 + i * (41 + 21 * sinf(u)));
+            }
+        }
+        Rect(721, 92, 4, 7, 0xff9f38);
+        Rect(763, 89, 4, 17, 0xff9f38);
+        Rect(719, 114, 9, 2, ivory);
+    } else {
+        Rect(616, 16, 168, session.course == Derby ? 154 : 96, panel);
+        Ink(0xb9cbd6);
+        for (int i = 1; i < circuitCount; i++) {
+            const CircuitQuad* q = &circuitMesh[i];
+            float scale = session.course == Derby ? 1.6f : .84f;
+            int y = session.course == Derby ? 93 : 64;
+            SDL_RenderLine(renderer, 700 + scale * q->v[0].v[0], y + scale * q->v[0].v[2], 700 + scale * q->v[1].v[0], y + scale * q->v[1].v[2]);
+        }
+    }
+    for (int i = gNum_active_cars - 1; i >= 0; i--) {
+        tCar_spec* c = gActive_car_list[i];
+        float scale = session.course == Derby ? 1.6f : session.course == Eight ? .84f
+                                                                               : .456f;
+        int x = session.course == Oval ? 744 : 700, y = session.course == Oval ? 90 : session.course == Derby ? 93
+                                                                                                              : 64;
+        float px = x + c->car_master_actor->t.t.translate.t.v[0] * WORLD_SCALE * scale;
+        float py = y + c->car_master_actor->t.t.translate.t.v[2] * WORLD_SCALE * scale;
+        if (!i)
+            Rect(px - 5, py - 5, 11, 11, ivory);
+        Rect(px - 3, py - 3, 7, 7, paint[c->index]);
+    }
 
     Rect(16, 326, 202, 84, panel);
     snprintf(text, sizeof(text), "%03d", (int)(car->speed * WORLD_SCALE * 2250));
@@ -330,7 +458,10 @@ static void Hud(const CircuitState* s) {
         Label(723, 348 + i * 21, i ? (flags[i] ? "ON" : "OFF") : (flags[i] ? "MODERN" : "CLASSIC"), 1, flags[i] ? mint : 0xffb577);
     }
     Rect(0, 424, W, 26, panel);
-    Label(18, 433, "WASD/ARROWS  SPACE HANDBRAKE  R RESET  B BUMPS  I IMPACT  F FPS  C CLASSIC  M MODERN  ESC EXIT", 1, ivory);
+    if (session.course != Oval)
+        Label(18, 433, "WASD/ARROWS  SPACE HANDBRAKE  R RESTART  F FPS  C CLASSIC  M MODERN  ESC EXIT", 1, ivory);
+    else
+        Label(18, 433, "WASD/ARROWS  SPACE HANDBRAKE  R RESET  B BUMPS  I IMPACT  F FPS  C CLASSIC  M MODERN  ESC EXIT", 1, ivory);
 }
 
 int OpenView(void) {
@@ -350,9 +481,13 @@ void DrawView(const CircuitState* s) {
     eyeZ = s->z + cs * 7.8f;
     eyeY = fmaxf(3.75f, s->y + 3.2f);
     Landscape(s->heading);
-    Scenery();
-    Shadow();
-    DrawCar();
+    if (session.course == Oval)
+        Scenery();
+    for (int i = gNum_active_cars - 1; i >= 0; i--) {
+        car = gActive_car_list[i];
+        Shadow();
+        DrawCar();
+    }
     SDL_UpdateTexture(screen, NULL, pixels, W * sizeof(Uint32));
     Ink(0);
     SDL_RenderClear(renderer);

@@ -1636,7 +1636,7 @@ void MoveAndCollideCar(tCar_spec* car, br_scalar dt) {
         TestAutoSpecialVolume(car_info);
     }
     MungeSpecialVolume(car_info);
-    if (car->driver >= 3) {
+    if (car->driver >= 3 || gCircuitActive) {
         if (car == &gProgram_state.current_car && ModernHandlingEnabled()) {
             ControlCarModern(car, dt);
         }
@@ -6478,7 +6478,9 @@ int CrashCarsTogetherSinglePass(br_scalar dt, int pPass, tCollison_data* collide
                     }
                 }
             }
-            CrashEarnings((tCar_spec*)car_1, (tCar_spec*)car_2);
+            if (!gCircuitActive) {
+                CrashEarnings((tCar_spec*)car_1, (tCar_spec*)car_2);
+            }
         }
     }
     return k;
@@ -7328,8 +7330,10 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
         BrVector3Accumulate(&car1->v, &a);
         RecordPlayerImpact(car1, &f1);
     }
-    CrushAndDamageCar(CAR(car1), &pos1, &f1, CAR(car2));
-    if ((car1->infinite_mass & 0x100) != 0) {
+    if (!gCircuitActive) {
+        CrushAndDamageCar(CAR(car1), &pos1, &f1, CAR(car2));
+    }
+    if (!gCircuitActive && (car1->infinite_mass & 0x100) != 0) {
         BrVector3Sub(&tv, &car1->cmpos, &pos1);
         BrVector3Accumulate(&tv, &car1->cmpos);
         ts = BrVector3Length(&f1);
@@ -7349,6 +7353,16 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
         BrVector3Accumulate(&car2->v, &a);
         RecordPlayerImpact(car2, &f2);
     }
+#ifdef DETHRACE_CIRCUIT
+    // Both cars have received the solver's impulses. Generated chassis
+    // use impact scoring instead of crush models, sounds and sparks.
+    if (gCircuitActive) {
+        if (pPass == 0) {
+            CircuitImpact(CAR(car1), CAR(car2), &f1, &f2);
+        }
+        return 0;
+    }
+#endif
     CrushAndDamageCar(CAR(car2), &pos2, &f2, CAR(car1));
     if ((car2->infinite_mass & 0x100) != 0) {
         BrVector3Sub(&tv, &car2->cmpos, &pos2);

@@ -58,17 +58,34 @@ Once cmake has generated the build files for your platform, run the build. For e
 make
 ```
 
-## Test circuit
+## Test Drive
 
-Choose **Test circuit** in the launcher to try your Handling settings, or run `./build/dethrace --circuit` from the repository root to start with all three upgrades on. The executable needs its normal runtime libraries, including SDL 3. No game data, demo, INI or save is required.
+Select **Test Drive** in the launcher. Choose a map, 0–7 AI opponents, their pace and a frame cap. **Start Test Drive** saves those choices and starts a session with your Handling settings. The launcher stays open so you can switch maps after exiting. No original game files are required.
 
-Drive clockwise through the start gate. Hold the left lane for the orange jump or pass on the right. On the return straight, take the orange and white bumps in the outside lane. The timer starts at the checkered line. A lap counts after both bends and the return straight.
+| Map | What to try |
+| --- | --- |
+| Derby Bowl | Ram opponents with your reinforced nose and protect your sides and rear. Impacts cost health. At zero health a car is out. The last car running wins. Choose zero rivals for free practice. |
+| Figure Eight | Follow the dashed line around both loops. The two lanes cross at ground level, so watch for side impacts. |
+| Test Oval | Take the left lane for the orange jump or pass on the right. Try the bumps on the outside of the return straight. |
+
+The two race circuits time laps and count impacts without eliminating cars. AI cars follow the course and try to reverse out of jams. In the derby they predict their targets' motion and charge. A stranded bot gets five seconds to recover before retirement in the derby or repositioning on a circuit.
+
+You can also launch directly from the repository root with all three upgrades on.
+
+```sh
+./build/dethrace --circuit --map derby --ai 5 --pace 1 --fps 60
+./build/dethrace --circuit --map eight --ai 7
+./build/dethrace --circuit
+```
+
+The map names are `oval`, `eight` and `derby`. The oval defaults to solo and the other maps default to five opponents. Pace values are 0 (slow), 1 (normal) and 2 (fast). Frame caps are 30, 60 and 120 fps.
 
 | Control | Action |
 | --- | --- |
 | WASD or arrows | Accelerate, brake, reverse and steer |
 | Space | Handbrake |
-| R / B / I | Restart at the jump approach, bump approach or facing a wall |
+| R | Restart the round or reset the grid |
+| B / I | On the oval, start at the bumps or facing a wall |
 | C / M | Switch all three upgrades off or on |
 | 1 / 2 / 3 | Toggle Modern steering, suspension damping or impact response individually |
 | F | Cycle the frame cap through 30, 60 and 120 fps |
@@ -76,7 +93,7 @@ Drive clockwise through the start gate. Hold the left lane for the orange jump o
 
 Modern steering also accepts the left stick, right trigger for throttle, left trigger for braking and the south button for the handbrake. The circuit uses default controller bindings. Changes made while driving last for the session.
 
-The circuit feeds a generated chassis and track into the game's input, steering, drivetrain, wheel contact and wall collision systems. Its simple chase renderer, scenery and instruments are specific to this mode. It omits damage, crash rewards, audio and opponents. Run `dethrace --circuit --test` for a headless driving check.
+Test Drive uses generated cars and tracks with the game's driving, suspension, tyre, wall and car-to-car collision systems. It has its own AI, chase renderer and impulse-based derby scoring. It skips model deformation, crash rewards and audio. Add `--test` for a headless driving check.
 
 ## Running the game
 

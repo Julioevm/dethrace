@@ -305,7 +305,7 @@ endif()
 
 if(NOT MSVC_42_FOR_RECCMP)
     target_include_directories(dethrace PRIVATE ../harness/platforms)
-    target_sources(dethrace PRIVATE circuit/circuit.c circuit/view.c)
+    target_sources(dethrace PRIVATE circuit/circuit.c circuit/view.c circuit/traffic.c)
     target_compile_definitions(dethrace PRIVATE DETHRACE_CIRCUIT)
     target_link_libraries(dethrace PRIVATE SDL3::SDL3)
     set(launcher "${PROJECT_SOURCE_DIR}/tools/launcher.py")

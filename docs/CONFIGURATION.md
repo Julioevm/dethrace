@@ -16,6 +16,7 @@ Run the copy of `launcher.py` next to the executable with Python 3.8 or later an
 
 **Save** updates changed settings in the preferences file. **Play game** saves and starts Dethrace. You can still start the game directly. On Linux, both programs respect `XDG_DATA_HOME`.
 
+- **Test Drive** launches [asset-free maps](../README.md#test-drive) using the Handling tab settings. The launcher remembers `Map` (derby, eight or oval), `Opponents` (0–7), `Pace` (Slow, Normal or Fast) and `FrameCap` (30, 60 or 120) in `[TestDrive]`. These options are independent of normal races.
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
 - **Camera** selects the chase preset and adjusts follow behavior.

@@ -7,6 +7,7 @@
 #include "harness/hooks.h"
 #include "input.h"
 #include "sdl3_gamepad.h"
+#include "traffic.h"
 #include "view.h"
 #include <math.h>
 #include <stdio.h>
@@ -87,10 +88,53 @@ static void Slope(float x, float width, float z, float end, float a, float b, Ui
     Quad(Point(x, a, z), Point(x + width, a, z), Point(x + width, b, end), Point(x, b, end), color);
 }
 
+static void Barrier(br_vector3 a, br_vector3 b, float h, Uint32 color) {
+    Quad(a, b, Point(b.v[0], h, b.v[2]), Point(a.v[0], h, a.v[2]), color);
+}
+
+static void BuildEight(void) {
+    // Leave the two diagonals open where the roads cross at grade.
+    for (int s = -1; s <= 1; s += 2) {
+        for (int edge = -1; edge <= 1; edge += 2) {
+            float r = LOOP_RADIUS + edge * 10;
+            br_vector3 last = { 0 };
+            for (int j = 0; j <= 48; j++) {
+                float a = PI_F * (.25f + 1.5f * j / 48);
+                br_vector3 p = Point(s * (LOOP_OFFSET - r * cosf(a)), 0, r * sinf(a));
+                if (j)
+                    Barrier(last, p, 1.35f, j % 4 < 2 ? 0x419aa6 : 0xffe6bb);
+                if (j == 0 || j == 48) {
+                    float gap = 10 * sqrtf(2);
+                    br_vector3 end = edge < 0 ? Point(s * gap, 0, 0) : Point(0, 0, j == 0 ? gap : -gap);
+                    Barrier(p, end, 1.35f, 0xff8844);
+                }
+                last = p;
+            }
+        }
+    }
+}
+
+static void BuildDerby(void) {
+    for (int j = 0; j < 64; j++) {
+        float a = j * PI_F / 32, b = (j + 1) * PI_F / 32;
+        Barrier(Point(BOWL_RADIUS * cosf(a), 0, BOWL_RADIUS * sinf(a)),
+            Point(BOWL_RADIUS * cosf(b), 0, BOWL_RADIUS * sinf(b)), 2.3f, j % 2 ? 0xffad33 : 0x263244);
+    }
+}
+
 static void BuildTrack(void) {
+    circuitCount = 0;
     asphalt.identifier = "Asphalt";
     asphalt.flags = BR_MATF_TWO_SIDED;
     Slope(-180, 360, 250, -250, 0, 0, 0x394659);
+    if (session.course == Eight) {
+        BuildEight();
+        return;
+    }
+    if (session.course == Derby) {
+        BuildDerby();
+        return;
+    }
     for (int side = -1; side <= 1; side += 2) {
         float r = RADIUS + side * WIDTH;
         for (int half = -1; half <= 1; half += 2) {
@@ -121,15 +165,22 @@ static void BuildTrack(void) {
 }
 
 static void Reset(float x, float z, float heading) {
-    memset(car, 0, sizeof(*car));
     gNum_active_cars = 1;
     gCar_to_view = gActive_car_list[0] = car;
-    gSelf = car->car_master_actor = &chassis;
+    gSelf = &chassis;
     gGravity_multiplier = 1;
     gCountdown = 0;
     gFace_count = 0;
     gFace_num__car = 1;
     gLast_mechanics_time = clockMs = 0;
+    SetupChassis(car, &chassis, x, z, heading);
+    SpawnRivals();
+}
+
+void SetupChassis(tCar_spec* car, br_actor* actor, float x, float z, float heading) {
+    memset(car, 0, sizeof(*car));
+    car->car_master_actor = actor;
+    car->collision_mass_multiplier = 1;
     car->box_face_ref = -1;
     car->driver = eDriver_local_human;
     car->water_d = 10000;
@@ -171,8 +222,8 @@ static void Reset(float x, float z, float heading) {
     car->oldmat.m[2][0] = -sinf(heading);
     car->oldmat.m[3][0] = x;
     car->oldmat.m[3][2] = z;
-    chassis.t.t.mat = car->oldmat;
-    BrVector3InvScale(&chassis.t.t.translate.t, &chassis.t.t.translate.t, WORLD_SCALE);
+    actor->t.t.mat = car->oldmat;
+    BrVector3InvScale(&actor->t.t.translate.t, &actor->t.t.translate.t, WORLD_SCALE);
     gCurrent_race.material_modifiers[0].tyre_road_friction = 1;
     gCurrent_race.material_modifiers[0].car_wall_friction = 1;
     gCurrent_race.material_modifiers[0].down_force = 1;
@@ -180,6 +231,9 @@ static void Reset(float x, float z, float heading) {
 }
 
 static void Drive(unsigned dt, int throttle, int brake, int left, int right, int handbrake) {
+    if (RoundOver())
+        return;
+    DriveRivals(dt);
     // Feed the normal action bindings without loading a keyboard map.
     gLast_poll_keys = clockMs;
     gKey_array[46] = left;
@@ -190,6 +244,7 @@ static void Drive(unsigned dt, int throttle, int brake, int left, int right, int
     PollCarControls(dt);
     ControlOurCar(dt);
     ApplyPhysicsToCars(clockMs, dt);
+    FinishContacts();
     clockMs += dt;
 }
 
@@ -201,6 +256,11 @@ static void Preset(int modern) {
 }
 
 static void Restart(CircuitState* s, float x, float z, float heading) {
+    if (session.course != Oval) {
+        x = session.course == Eight ? -LOOP_OFFSET - LOOP_RADIUS : 0;
+        z = session.course == Eight ? 0 : 32;
+        heading = 0;
+    }
     Reset(x, z, heading);
     s->x = x;
     s->z = z;
@@ -218,9 +278,23 @@ static void UpdateLap(CircuitState* s, unsigned dt) {
     float target = atan2f(-chassis.t.t.mat.m[2][0], chassis.t.t.mat.m[2][2]);
     float delta = target - s->heading;
     s->heading += atan2f(sinf(delta), cosf(delta)) * (1 - expf(-8.f * dt / 1000));
+    if (session.course == Derby) {
+        if (!RoundOver())
+            s->elapsed += dt;
+        if (hypotf(s->x, s->z) > 45 || s->y < -5)
+            session.health[0] = 0;
+        return;
+    }
     if (s->gate)
         s->elapsed += dt;
-    if (s->x < 0 && lastZ > 55 && s->z <= 55 && (s->gate == 0 || s->gate == 4)) {
+    if (session.course == Eight) {
+        if (s->gate == 1 && s->x > 60)
+            s->gate = 2;
+        if (s->gate == 2 && s->x < -40)
+            s->gate = 4;
+    }
+    float line = session.course == Eight ? -7 : 55;
+    if (s->x < (session.course == Eight ? -65 : 0) && lastZ > line && s->z <= line && (s->gate == 0 || s->gate == 4)) {
         if (s->gate == 4) {
             if (!s->best || s->elapsed < s->best)
                 s->best = s->elapsed;
@@ -228,6 +302,11 @@ static void UpdateLap(CircuitState* s, unsigned dt) {
         }
         s->elapsed = 0;
         s->gate = 1;
+    }
+    if (session.course == Eight) {
+        if (fabsf(s->x) > 96 || fabsf(s->z) > 48 || s->y < -5)
+            Restart(s, 0, 0, 0);
+        return;
     }
     if (s->gate == 1 && s->z < -STRAIGHT)
         s->gate = 2;
@@ -318,10 +397,12 @@ static int HandleKey(CircuitState* s, SDL_Keycode key) {
         Restart(s, -50, 70, 0);
         break;
     case SDLK_B:
-        Restart(s, 50, -70, 3.14159265f);
+        if (session.course == Oval)
+            Restart(s, 50, -70, 3.14159265f);
         break;
     case SDLK_I:
-        Restart(s, -38, -40, -1.57079633f);
+        if (session.course == Oval)
+            Restart(s, -38, -40, -1.57079633f);
         break;
     case SDLK_F:
         s->fps = s->fps == 120 ? 30 : s->fps * 2;
@@ -347,7 +428,7 @@ static int HandleKey(CircuitState* s, SDL_Keycode key) {
 }
 
 static void Play(void) {
-    CircuitState state = { .fps = 60 };
+    CircuitState state = { .fps = session.fps };
     Restart(&state, -50, 70, 0);
     Uint64 last = SDL_GetTicks();
     Uint64 deadline = SDL_GetTicksNS();
@@ -383,6 +464,53 @@ static void Play(void) {
     }
 }
 
+static int TestTraffic(void) {
+    CircuitState lap = { 0 };
+    Restart(&lap, -50, 70, 0);
+    int moving = 0;
+    for (int i = 1; i <= 60 * session.fps && !RoundOver(); i++) {
+        unsigned dt = i * 1000 / session.fps - clockMs;
+        Drive(dt, 1, 0, 0, 0, 0);
+        UpdateLap(&lap, dt);
+        if (gNum_active_cars != session.remaining + 1)
+            return 1;
+        for (int j = 0; j < gNum_active_cars; j++) {
+            const tCar_spec* c = gActive_car_list[j];
+            if (!isfinite(c->speed) || !isfinite(c->pos.v[0]) || !isfinite(c->pos.v[1]) || !isfinite(c->pos.v[2]))
+                return 1;
+            if (j && c->speed * 1000 * WORLD_SCALE > 3)
+                moving = 1;
+        }
+    }
+    printf("Rivals %d, moving %d, hits %d, remaining %d, health %d, time %u ms\n",
+        session.rivals, moving, session.hits, session.remaining, session.health[0], clockMs);
+    if (session.rivals && !moving)
+        return 1;
+    if (session.course == Derby && session.rivals) {
+        if (!session.hits || session.health[0] == 100)
+            return 1;
+        // Exercise the terminal state even if the free-running match has
+        // not finished, then verify restart restores the original grid.
+        for (int i = 1; i <= session.rivals; i++)
+            session.health[i] = 0;
+        FinishContacts();
+        if (!RoundOver() || gNum_active_cars != 1)
+            return 1;
+        Restart(&lap, 0, 32, 0);
+        if (RoundOver() || session.hits || session.health[0] != 100 || gNum_active_cars != session.rivals + 1)
+            return 1;
+    }
+    return 0;
+}
+
+static int ParseNumber(const char* arg, int max) {
+    char* end;
+    long n = strtol(arg, &end, 10);
+    if (end == arg || *end || n < 0 || n > max)
+        return -1;
+    return (int)n;
+}
+
 int RunCircuit(int argc, char** argv) {
     gCircuitActive = 1;
     for (int i = 0; i < (int)SDL_arraysize(gKey_mapping); ++i) {
@@ -391,19 +519,50 @@ int RunCircuit(int argc, char** argv) {
     gHarness_platform.GetTicks = Ticks;
     harness_game_config.steering_sensitivity = harness_game_config.self_centring_speed = 1;
     Preset(1);
+    int test = 0, count = -1;
+    for (int i = 2; i < argc; i++) {
+        if (!strcmp(argv[i], "--test"))
+            test = 1;
+        else if (!strcmp(argv[i], "--map") && i + 1 < argc) {
+            const char* map = argv[++i];
+            if (!strcmp(map, "derby"))
+                session.course = Derby;
+            else if (!strcmp(map, "eight"))
+                session.course = Eight;
+            else if (strcmp(map, "oval"))
+                return 2;
+        } else if (!strcmp(argv[i], "--ai") && i + 1 < argc) {
+            count = ParseNumber(argv[++i], MAX_RIVALS);
+            if (count < 0 || count > MAX_RIVALS)
+                return 2;
+        } else if (!strcmp(argv[i], "--pace") && i + 1 < argc) {
+            session.pace = ParseNumber(argv[++i], 2);
+            if (session.pace < 0 || session.pace > 2)
+                return 2;
+        } else if (!strcmp(argv[i], "--fps") && i + 1 < argc) {
+            session.fps = ParseNumber(argv[++i], 120);
+            if (session.fps != 30 && session.fps != 60 && session.fps != 120)
+                return 2;
+        } else if (!strcmp(argv[i], "--handling") && i + 5 < argc) {
+            harness_game_config.modern_handling = !strcmp(argv[++i], "1");
+            harness_game_config.suspension_damping = !strcmp(argv[++i], "1");
+            harness_game_config.collision_response = !strcmp(argv[++i], "1");
+            float sensitivity = SDL_atof(argv[++i]);
+            float centring = SDL_atof(argv[++i]);
+            if (sensitivity >= .05f && sensitivity <= 10)
+                harness_game_config.steering_sensitivity = sensitivity;
+            if (centring >= 0 && centring <= 10)
+                harness_game_config.self_centring_speed = centring;
+        } else
+            return 2;
+    }
+    session.rivals = count >= 0 ? count : session.course == Oval ? 0
+                                                                 : 5;
     BuildTrack();
-    if (argc > 2 && !strcmp(argv[2], "--test"))
-        return TestDrive();
-    // The launcher passes only its handling fields. No game paths or INI required.
-    if (argc == 8 && !strcmp(argv[2], "--handling")) {
-        harness_game_config.modern_handling = !strcmp(argv[3], "1");
-        harness_game_config.suspension_damping = !strcmp(argv[4], "1");
-        harness_game_config.collision_response = !strcmp(argv[5], "1");
-        float sensitivity = SDL_atof(argv[6]), centring = SDL_atof(argv[7]);
-        if (sensitivity >= .05f && sensitivity <= 10)
-            harness_game_config.steering_sensitivity = sensitivity;
-        if (centring >= 0 && centring <= 10)
-            harness_game_config.self_centring_speed = centring;
+    if (test) {
+        if (!session.rivals && session.course == Oval)
+            return TestDrive();
+        return TestTraffic();
     }
     int ok = SDL_Init(SDL_INIT_VIDEO) && OpenView();
     if (ok) {
