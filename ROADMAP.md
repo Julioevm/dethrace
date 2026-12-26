@@ -60,7 +60,7 @@ Speeds use physics units per second. The compression test moved the chassis down
 
 ## 7. Graphics
 
-- [x] Add optional palette-aware mipmapping for opaque track surfaces in the software renderer. Keep Classic filtering as the default.
+- [x] Add palette-aware mipmapping for opaque track surfaces in the software renderer. Modern enables it by default.
 - [ ] Compare road markings and distant building textures in motion at 4× and 8×. Check shimmer, abrupt detail changes, loading time and frame times.
 
 - [x] Offer Classic, 2×, 4× and 8× draw distances for software races. Modern selects 4×. Extend track and vehicle visibility and stabilize vehicle detail changes.

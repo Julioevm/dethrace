@@ -9,6 +9,7 @@
 #include "errors.h"
 #include "flicplay.h"
 #include "globvars.h"
+#include "globvrpb.h"
 #include "grafdata.h"
 #include "graphics.h"
 #include "harness/config.h"
@@ -432,6 +433,10 @@ void GetGraphicsOptions(void) {
 // IDA: void __cdecl SetGraphicsOptions()
 // FUNCTION: CARM95 0x0049bb74
 void SetGraphicsOptions(void) {
+    int track_loaded = gProgram_state.track_spec.the_actor != NULL;
+    tWall_texturing_level wall_level = eWTL_full - gRadio_bastards__options[3].current_value;
+    int smoke_on = 1 - gRadio_bastards__options[10].current_value;
+    int sound_level = 2 - gRadio_bastards__options[11].current_value;
 
     if (gRadio_bastards__options[0].current_value >= 2) {
         SetCarSimplificationLevel(gRadio_bastards__options[0].current_value + 1);
@@ -463,25 +468,18 @@ void SetGraphicsOptions(void) {
         break;
     }
 
-    switch (gRadio_bastards__options[3].current_value) {
-    case 0:
-        SetWallTexturingLevel(eWTL_full);
-        break;
-    case 1:
-        SetWallTexturingLevel(eWTL_linear);
-        break;
-    case 2:
-        SetWallTexturingLevel(eWTL_none);
-        break;
+    if (track_loaded && wall_level != GetWallTexturingLevel()) {
+        ReallySetWallTexturingLevel(wall_level);
     }
+    SetWallTexturingLevel(wall_level);
 
-    switch (gRadio_bastards__options[4].current_value) {
-    case 0:
-        SetRoadTexturingLevel(eRTL_full);
-        break;
-    case 2:
-        SetRoadTexturingLevel(eRTL_none);
-        break;
+    // The middle road setting has no corresponding texture level.
+    if (gRadio_bastards__options[4].current_value != 1) {
+        tRoad_texturing_level road_level = gRadio_bastards__options[4].current_value == 0 ? eRTL_full : eRTL_none;
+        if (track_loaded) {
+            ReallySetRoadTexturingLevel(road_level);
+        }
+        SetRoadTexturingLevel(road_level);
     }
 
     SetYon(35.f - gRadio_bastards__options[5].current_value * 5.f);
@@ -503,9 +501,17 @@ void SetGraphicsOptions(void) {
 
     SetSkyTextureOn(1 - gRadio_bastards__options[7].current_value);
     SetDepthCueingOn(1 - gRadio_bastards__options[8].current_value);
-    SetAccessoryRendering(1 - gRadio_bastards__options[9].current_value);
-    SetSmokeOn(1 - gRadio_bastards__options[10].current_value);
-    SetSoundDetailLevel(2 - gRadio_bastards__options[11].current_value);
+    if (!track_loaded || gNet_mode == eNet_mode_none) {
+        SetAccessoryRendering(1 - gRadio_bastards__options[9].current_value);
+    }
+    if (track_loaded && smoke_on != GetSmokeOn()) {
+        ReallySetSmokeOn(smoke_on);
+    }
+    SetSmokeOn(smoke_on);
+    if (track_loaded && gSound_sources_inited && sound_level != GetSoundDetailLevel()) {
+        ReallySetSoundDetailLevel(sound_level);
+    }
+    SetSoundDetailLevel(sound_level);
     SaveOptions();
 }
 
@@ -1498,17 +1504,6 @@ void DrawDisabledOptions(void) {
         if (image != NULL) {
             DRPixelmapRectangleMaskedCopy(gBack_screen, gCurrent_graf_data->sound_opt_disable_x,
                 gCurrent_graf_data->sound_opt_disable_y, image, 0, 0, image->width, image->height);
-            BrPixelmapFree(image);
-        }
-    }
-
-    // Disable graphics options menu when in-game
-    if (gProgram_state.track_spec.the_actor != NULL) {
-        image = LoadPixelmap("NODETOPT.PIX");
-        DisableChoice(1);
-        if (image != NULL) {
-            DRPixelmapRectangleMaskedCopy(gBack_screen, gCurrent_graf_data->graph_opt_disable_x,
-                gCurrent_graf_data->graph_opt_disable_y, image, 0, 0, image->width, image->height);
             BrPixelmapFree(image);
         }
     }

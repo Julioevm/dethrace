@@ -60,7 +60,7 @@ PRESETS = {
     ("Display", "VehicleShadows"): ("Classic", "Dynamic"),
     ("Display", "Lighting"): ("Classic", "Classic"),
     ("Display", "DrawDistance"): ("Classic", "4x"),
-    ("Display", "TextureFiltering"): ("Classic", "Classic"),
+    ("Display", "TextureFiltering"): ("Classic", "Mipmapped"),
     ("HUD", "Style"): ("Classic", "Modern"),
     ("Controller", "ImpactVibration"): ("0", "75"),
     ("Controller", "TerrainVibration"): ("0", "30"),
@@ -494,7 +494,7 @@ class Launcher:
         for index, (name, detail) in enumerate((
             ("Classic", "Original steering, chase camera and HUD."),
             ("Modern", "Gamepad driving, updated physics, camera and HUD,\n"
-                       "desktop resolution, 4x draw distance, shadows and vibration."),
+                       "desktop resolution, 4x draw distance, mipmapping, shadows and vibration."),
         )):
             ttk.Radiobutton(panel, text=name, variable=self.preset, value=name,
                             command=lambda choice=index: self.apply_preset(choice)).pack(anchor="w")

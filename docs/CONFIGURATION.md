@@ -18,7 +18,7 @@ Choose **Carmageddon** or **Splat Pack** on the Play tab. The launcher checks co
 
 **Save** updates changed settings in the preferences file. **Play game** saves and starts Dethrace. You can still start the game directly. On Linux, both programs respect `XDG_DATA_HOME`.
 
-- **Play** opens with the preset matching your saved settings. **Modern** enables modern handling, suspension damping, collision response, the modern chase camera and HUD, desktop resolution, 4× draw distance, dynamic shadows and controller vibration. **Classic** restores the classic values for these features. Both presets preserve controller mappings and other personal preferences. The launcher shows **Custom** when the preset settings differ from both presets.
+- **Play** opens with the preset matching your saved settings. **Modern** enables modern handling, suspension damping, collision response, the modern chase camera and HUD, desktop resolution, 4× draw distance, mipmapping, dynamic shadows and controller vibration. **Classic** restores the classic values for these features. Both presets preserve controller mappings and other personal preferences. The launcher shows **Custom** when the preset settings differ from both presets.
 - **Test Drive** launches [asset-free maps](../README.md#test-drive) using the Handling tab settings. The launcher remembers `Map` (derby, eight or oval), `Opponents` (0–7), `Pace` (Slow, Normal or Fast) and `FrameCap` (30, 60 or 120) in `[TestDrive]`. These options are independent of normal races.
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
@@ -148,7 +148,7 @@ At 2×, 4× and 8× the software renderer draws track sections out to the increa
 
 Try 8× on large open maps. Compare frame times with 4× on the same route and check distant surfaces for flicker. Track fog and darkness can still obscure distant scenery.
 
-Choose **Display → Texture filtering → Mipmapped** after selecting a Play preset. Both presets default to Classic filtering. Mipmapping works independently of draw distance. It builds smaller versions of opaque square track textures at load time, averaging colours in RGB and matching them to the race palette. Supported sizes are 32, 64, 128, 256 and 512 pixels per side.
+**Modern** enables mipmapping and **Classic** restores the original filtering. You can override either preset under **Display → Texture filtering**. Mipmapping works independently of draw distance. It builds smaller versions of opaque square track textures at load time, averaging colours in RGB and matching them to the race palette. Supported sizes are 32, 64, 128, 256 and 512 pixels per side.
 
 The main software race view selects one level per group of surfaces sharing a material within a model. Large groups close to the camera can retain full detail at their far ends. Animated and transparent textures, cars, sprites, the HUD, menus, mirror, map, Test Drive and OpenGL/3dfx keep their original sampling. This option does not add bilinear filtering.
 
