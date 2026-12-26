@@ -1,3 +1,6 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
 #include "harness/display.h"
 #include <assert.h>
 #include <math.h>
@@ -31,7 +34,28 @@ static void hud(int width, int height) {
     }
 }
 
+static void draw_distance(void) {
+    float classic = DisplayDrawScale(eDrawClassic, 0, 0);
+    assert(classic == 1.f);
+    assert(DisplayTrackRange(30.f, .25f, classic) == 7.5f);
+    assert(DisplayModelThreshold(100.f, classic, 1) == 100.f);
+    const tDrawDistance modes[] = { eDraw2x, eDraw4x, eDraw8x };
+    for (int i = 0; i < 3; ++i) {
+        float scale = DisplayDrawScale(modes[i], 0, 0);
+        assert(scale == (float)(2 << i));
+        assert(DisplayDrawScale(modes[i], 1, 0) == classic);
+        assert(DisplayDrawScale(modes[i], 0, 1) == classic);
+        assert(DisplayTrackRange(30.f * scale, .25f, scale) == 30.f * scale);
+        // A 10-unit boundary at 4x switches at 40 on approach and 44 when receding.
+        assert(DisplayModelThreshold(100.f, scale, 0) == 100.f * scale * scale);
+        assert(fabsf(DisplayModelThreshold(100.f, scale, 1) - 121.f * scale * scale) < .002f);
+        assert(DisplayModelThreshold(0.f, scale, 1) == 0.f);
+        assert(DisplayModelThreshold(-1.f, scale, 1) == -1.f);
+    }
+}
+
 int main(void) {
+    draw_distance();
     tDisplayOptions options = { 0 };
     DisplayResolution(&options, "Desktop");
     DisplaySize(&options, 1920, 1080);

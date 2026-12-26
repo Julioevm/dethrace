@@ -60,8 +60,12 @@ Speeds use physics units per second. The compression test moved the chassis down
 
 ## 7. Graphics
 
+- [x] Offer Classic, 2×, 4× and 8× draw distances for software races. Modern selects 4×. Extend track and vehicle visibility and stabilize vehicle detail changes.
+- [ ] Compare 4× and 8× on a large open map and a crowded city route. Watch distant buildings, cars, transparent scenery and road flicker. Check frame times and camera changes in cockpit and replay.
+
 - [x] Prototype dynamic vehicle shadows with two quality settings in the software renderer and a Classic fallback for unsupported renderers.
-- [ ] Prototype dynamic lighting with quality settings and a fallback for unsupported renderers.
+- [x] Prototype [dynamic lighting](docs/CONFIGURATION.md) with headlights, brake glow and explosion flashes. High adds up to three nearby cars. Classic remains the default.
+- [ ] Compare Classic, Dynamic and High on the same route. Brake near a wall, turn through a tunnel, and check light spill and palette banding. Verify that switching presets restores Classic lighting.
 - [ ] Compare busy scenes on representative hardware. Check visibility in tunnels, replay rendering and frame times before enabling any new default.
 
 ## Release checks

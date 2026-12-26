@@ -58,6 +58,8 @@ PRESETS = {
     ("General", "ChaseCamera"): ("Classic", "Modern"),
     ("Display", "Resolution"): ("Classic", "Desktop"),
     ("Display", "VehicleShadows"): ("Classic", "Dynamic"),
+    ("Display", "Lighting"): ("Classic", "Classic"),
+    ("Display", "DrawDistance"): ("Classic", "4x"),
     ("HUD", "Style"): ("Classic", "Modern"),
     ("Controller", "ImpactVibration"): ("0", "75"),
     ("Controller", "TerrainVibration"): ("0", "30"),
@@ -391,6 +393,8 @@ class Launcher:
         self.display_choices = {
             ("General", "Windowed"): {"0": "Borderless fullscreen", "1": "Windowed"},
             ("Display", "VehicleShadows"): {"Classic": "Classic", "Dynamic": "Dynamic", "High": "Dynamic (high)"},
+            ("Display", "Lighting"): {"Classic": "Classic", "Dynamic": "Dynamic", "High": "Dynamic (high)"},
+            ("Display", "DrawDistance"): {value: value for value in ("Classic", "2x", "4x", "8x")},
             ("General", "FPSLimit"): {"0": "Unlimited", **{str(n): f"{n} fps" for n in (30, 60, 75, 90, 120, 144, 165, 240)}},
         }
         for i, (label, section, key, default, values) in enumerate([
@@ -400,7 +404,9 @@ class Launcher:
              ("Classic", "Desktop", "1024x768", "1280x720", "1920x1080", "2560x1080",
               "2560x1440", "3440x1440", "3840x2160")),
             ("Frame limit", "General", "FPSLimit", "60", None),
+            ("Draw distance", "Display", "DrawDistance", "Classic", None),
             ("Vehicle shadows", "Display", "VehicleShadows", "Classic", None),
+            ("Lighting", "Display", "Lighting", "Classic", None),
         ]):
             options = self.display_choices.get((section, key))
             if options:
@@ -410,13 +416,13 @@ class Launcher:
                 values = list(options.values())
             ttk.Label(display, text=label).grid(row=i, column=0, sticky="w")
             ttk.Combobox(display, state="readonly", textvariable=self.field(section, key, default, options),
-                         values=values, width=21).grid(row=i, column=1, sticky="e", pady=6)
+                         values=values, width=21).grid(row=i, column=1, sticky="e", pady=3)
         ttk.Checkbutton(display, text="Vertical sync", variable=self.field("Display", "VSync", "1")).grid(
-            row=5, column=0, sticky="w", pady=6)
+            row=7, column=0, sticky="w", pady=6)
         ttk.Label(display, foreground=SOFT, wraplength=430,
-                  text="Race resolution applies to the external software view. Dynamic shadows require "
-                       "software rendering. Choose which cars cast shadows in the game options.").grid(
-            row=6, column=0, columnspan=2, sticky="w", pady=6)
+                  text="Race resolution applies to the external software view. Longer draw distances, "
+                       "dynamic shadows and lighting require software rendering.").grid(
+            row=8, column=0, columnspan=2, sticky="w", pady=6)
         self.hud_settings = (("Scale", "HUD scale (%)", "100", 75, 150),
                              ("SafeArea", "Safe-area margin (%)", "3", 0, 15))
         saved_style = self.prefs.values.get(("HUD", "Style"), "Classic")
@@ -485,7 +491,7 @@ class Launcher:
         for index, (name, detail) in enumerate((
             ("Classic", "Original steering, chase camera and HUD."),
             ("Modern", "Gamepad driving, updated physics, camera and HUD,\n"
-                       "desktop resolution, dynamic shadows and vibration."),
+                       "desktop resolution, 4x draw distance, shadows and vibration."),
         )):
             ttk.Radiobutton(panel, text=name, variable=self.preset, value=name,
                             command=lambda choice=index: self.apply_preset(choice)).pack(anchor="w")
@@ -608,6 +614,8 @@ class Launcher:
     def field(self, section, key, default, options=None):
         pair = section, key
         value = self.prefs.values.get(pair, default)
+        if pair == ("Display", "DrawDistance"):
+            value = "2x" if value.casefold() in ("extended", "far") else value.casefold()
         if options:
             value = options.get(value, options[default])
         var = tk.StringVar(self.root, value)

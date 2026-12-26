@@ -5,6 +5,8 @@
 #include "formats.h"
 #include "globvars.h"
 #include "globvrbm.h"
+#include "graphics.h"
+#include "harness/display.h"
 #include "harness/trace.h"
 #include "init.h"
 #include "pd/sys.h"
@@ -449,9 +451,8 @@ void RenderTrack(br_actor* pWorld, tTrack_spec* pTrack_spec, br_actor* pCamera, 
             max_z = column_z;
             tan_fov_ish = BR_DIV(BR_SIN(camera->field_of_view / 2), BR_COS(camera->field_of_view / 2));
             BrVector3Set(&edge_after, BR_MUL(camera->aspect, tan_fov_ish), tan_fov_ish, -1.0);
-            edge_before.v[0] = edge_after.v[0] * (camera->yon_z * gYon_factor);
-            edge_before.v[1] = edge_after.v[1] * (camera->yon_z * gYon_factor);
-            edge_before.v[2] = edge_after.v[2] * (camera->yon_z * gYon_factor);
+            float range = DisplayTrackRange(camera->yon_z, gYon_factor, pCamera == gCamera ? RaceDrawScale() : 1.f);
+            BrVector3Scale(&edge_before, &edge_after, range);
             BrMatrix34ApplyV(&edge_after, &edge_before, pCamera_to_world);
             XZToColumnXZ(&column_x, &column_z, pCamera_to_world->m[3][0] + edge_after.v[0], pCamera_to_world->m[3][2] + edge_after.v[2], pTrack_spec);
             if (min_x > 0 + column_x) {

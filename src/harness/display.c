@@ -2,6 +2,36 @@
 #include <stdio.h>
 #include <string.h>
 
+float DisplayDrawScale(tDrawDistance distance, int map, int opengl) {
+    if (map || opengl) {
+        return 1.f;
+    }
+    switch (distance) {
+    case eDraw2x:
+    case eDraw4x:
+    case eDraw8x:
+        return (float)distance;
+    default:
+        return 1.f;
+    }
+}
+
+float DisplayTrackRange(float far_plane, float factor, float scale) {
+    // The camera already includes the distance scale. Classic can stop
+    // submitting whole track columns well before its clipping plane.
+    return scale > 1.f ? far_plane : far_plane * factor;
+}
+
+float DisplayModelThreshold(float minimum_squared, float scale, int switching_to_coarser) {
+    if (scale <= 1.f || minimum_squared <= 0.f) {
+        return minimum_squared;
+    }
+    // Hold the finer model for another 10% on the way out. This prevents
+    // repeated swaps when the camera oscillates around a detail boundary.
+    float range = switching_to_coarser ? scale * 1.1f : scale;
+    return minimum_squared * range * range;
+}
+
 void DisplayResolution(tDisplayOptions* options, const char* value) {
     int w, h;
     char extra;

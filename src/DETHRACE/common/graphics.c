@@ -20,6 +20,7 @@
 #include "harness/trace.h"
 #include "init.h"
 #include "input.h"
+#include "lighting.h"
 #include "loading.h"
 #include "netgame.h"
 #include "network.h"
@@ -1774,6 +1775,76 @@ void ProcessShadow(tCar_spec* pCar, br_actor* pWorld, tTrack_spec* pTrack_spec, 
     }
 }
 
+float RaceDrawScale(void) {
+    return DisplayDrawScale(harness_game_config.display.draw_distance, gMap_mode, harness_game_config.opengl_3dfx_mode);
+}
+
+static void RenderLighting(void) {
+    tLightingQuality quality = harness_game_config.display.lighting;
+    tLightingView view;
+    br_matrix34 camera;
+    if (quality == eLightingClassic || harness_game_config.opengl_3dfx_mode || gMap_mode || !gOrig_render_palette) {
+        return;
+    }
+    BrActorToActorMatrix34(&camera, gCamera, gUniverse_actor);
+    // Palette cycling powerups should recolour the lit scene without rebuilding the lookup tables.
+    if (!BeginLighting(&view, gCamera->type_data, &camera, gRender_screen, gDepth_buffer, gOrig_render_palette->pixels)) {
+        return;
+    }
+
+    // Reserve the first slot for the viewed car. Bound the work on crowded grids.
+    tCar_spec* cars[4] = { gCar_to_view ? gCar_to_view : &gProgram_state.current_car };
+    float distances[4] = { 0 };
+    int count = 1;
+    if (quality == eLightingHigh) {
+        for (int i = 0; i < gNum_active_cars; ++i) {
+            tCar_spec* car = gActive_car_list[i];
+            if (car == cars[0] || !car->car_master_actor || car->knackered) {
+                continue;
+            }
+            br_vector3 delta;
+            BrVector3Sub(&delta, &car->car_master_actor->t.t.translate.t, (br_vector3*)camera.m[3]);
+            float d = BrVector3LengthSquared(&delta);
+            if (d >= 144.f) {
+                continue;
+            }
+            int slot = count;
+            while (slot > 1 && d < distances[slot - 1]) {
+                if (slot < 4) {
+                    cars[slot] = cars[slot - 1];
+                    distances[slot] = distances[slot - 1];
+                }
+                --slot;
+            }
+            if (slot < 4) {
+                cars[slot] = car;
+                distances[slot] = d;
+                if (count < 4) {
+                    ++count;
+                }
+            }
+        }
+    }
+    for (int i = 0; i < count; ++i) {
+        tCar_spec* car = cars[i];
+        if (!car->car_master_actor || car->knackered) {
+            continue;
+        }
+        br_bounds bounds;
+        BrVector3InvScale(&bounds.min, &car->bounds[1].min, WORLD_SCALE);
+        BrVector3InvScale(&bounds.max, &car->bounds[1].max, WORLD_SCALE);
+        // Replay frames carry transforms but no brake pressure.
+        LightVehicle(&view, &car->car_master_actor->t.t.mat, &bounds,
+            !gAction_replay_mode && car->brake_force > 0, 1.f - distances[i] / 144.f);
+    }
+    // ExplodeCar emits two type-7 puffs. Their recorded strength also fades in replay.
+    for (int i = 0; i < COUNT_OF(gSmoke); ++i) {
+        if ((gSmoke_flags & (1 << i)) && gSmoke[i].type == 7 && gSmoke[i].strength > 0) {
+            LightExplosion(&view, &gSmoke[i].pos, gSmoke[i].strength * .65f);
+        }
+    }
+}
+
 static int UseDynamicShadows(void) {
     return harness_game_config.display.vehicle_shadows != eVehicleShadowsClassic
         && gShadow_level != eShadow_none && !harness_game_config.opengl_3dfx_mode
@@ -1997,6 +2068,7 @@ void RenderAFrame(int pDepth_mask_on) {
     br_pixelmap* original_depth = gDepth_buffer;
     br_camera* camera = gCamera->type_data;
     br_scalar original_aspect = camera->aspect;
+    br_scalar original_yon = camera->yon_z;
     int use_scene = UseRaceScene();
     int modern_hud = ModernRaceHud();
     tRaceHud hud = { 0 };
@@ -2122,6 +2194,8 @@ void RenderAFrame(int pDepth_mask_on) {
     }
     gRender_screen->pixels = (char*)gRender_screen->pixels + x_shift + y_shift * gRender_screen->row_bytes;
     CalculateConcussion(the_time);
+    // Keep track-specific camera settings intact outside the main render pass.
+    camera->yon_z = original_yon * RaceDrawScale();
     if (use_scene) {
         gRender_screen = race_scene;
         gDepth_buffer = race_depth;
@@ -2206,6 +2280,7 @@ void RenderAFrame(int pDepth_mask_on) {
             ProcessTrack(gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world, 0);
         }
         RenderLollipops();
+        RenderLighting();
 
         DepthEffectSky(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world);
         DepthEffect(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world);
@@ -2222,6 +2297,7 @@ void RenderAFrame(int pDepth_mask_on) {
     PDLockRealBackScreen(1);
 #endif
 
+    camera->yon_z = original_yon;
     if (use_scene) {
         camera->aspect = original_aspect;
         gRender_screen = original_screen;

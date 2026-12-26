@@ -32,6 +32,20 @@ class LauncherTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             prefs.save({("Controller", "Horn"): "East"})
 
+    def test_draw_distance(self):
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        pair = "Display", "DrawDistance"
+        for saved, expected in (("Extended", "2x"), ("Far", "2x"), ("2x", "2x"),
+                                ("4x", "4x"), ("8x", "8x"), ("unknown", "Classic")):
+            with self.subTest(saved=saved):
+                self.path.write_text(f"[Display]\nDrawDistance = {saved}\n", encoding="utf8")
+                window = tk.Toplevel(root)
+                app = Launcher(window, Preferences(self.path), self.path.with_name("dethrace"))
+                self.assertEqual(list(app.display_choices[pair]), ["Classic", "2x", "4x", "8x"])
+                self.assertEqual(app.fields[pair].get(), expected)
+                window.destroy()
+
     def test_presets(self):
         root = tk.Tk()
         self.addCleanup(root.destroy)
@@ -56,7 +70,16 @@ class LauncherTest(unittest.TestCase):
         self.assertEqual(reopened.preset.get(), "Custom")
         reopened.hud_style.set("Modern")
         self.assertEqual(reopened.preset.get(), "Modern")
+        self.assertEqual(reopened.fields["Display", "DrawDistance"].get(), "4x")
+        reopened.fields["Display", "DrawDistance"].set("8x")
+        self.assertEqual(reopened.preset.get(), "Custom")
+        reopened.apply_preset(1)
+        self.assertEqual(reopened.fields["Display", "DrawDistance"].get(), "4x")
+        reopened.fields["Display", "Lighting"].set("Dynamic")
+        self.assertEqual(reopened.preset.get(), "Custom")
         reopened.apply_preset(0)
+        self.assertEqual(reopened.fields["Display", "DrawDistance"].get(), "Classic")
+        self.assertEqual(reopened.fields["Display", "Lighting"].get(), "Classic")
         self.assertEqual(reopened.preset.get(), "Classic")
         self.assertEqual(reopened.hud_style.get(), "Classic")
         self.assertEqual(reopened.choices["Horn"][0].get(), "D-pad left")
@@ -171,6 +194,10 @@ class LauncherTest(unittest.TestCase):
         app.fields["Display", "Resolution"].set("Desktop")
         self.assertEqual(app.fields["Display", "VehicleShadows"].get(), "Classic")
         app.fields["Display", "VehicleShadows"].set("Dynamic (high)")
+        self.assertEqual(app.fields["Display", "Lighting"].get(), "Classic")
+        app.fields["Display", "Lighting"].set("Dynamic (high)")
+        self.assertEqual(app.fields["Display", "DrawDistance"].get(), "Classic")
+        app.fields["Display", "DrawDistance"].set("8x")
         app.modern.set("1")
         app.choices["Steer"][0].set("Right stick")
         self.assertTrue(orbit.instate(["disabled"]))
@@ -206,8 +233,8 @@ class LauncherTest(unittest.TestCase):
             ("General", "ChaseCamera"): "Cinematic",
             ("General", "Windowed"): "1", ("General", "FPSLimit"): "144",
             ("Display", "VSync"): "0", ("Display", "Monitor"): "2",
-            ("Display", "Resolution"): "Desktop",
-            ("Display", "VehicleShadows"): "High",
+            ("Display", "Resolution"): "Desktop", ("Display", "DrawDistance"): "8x",
+            ("Display", "VehicleShadows"): "High", ("Display", "Lighting"): "High",
             ("HUD", "Style"): "Modern", ("HUD", "Scale"): "125", ("HUD", "SafeArea"): "6",
             ("Camera", "LookAhead"): "High", ("Camera", "FixedFOV"): "1",
             ("Controller", "Horn"): "Left", ("Sound", "Enabled"): "0",

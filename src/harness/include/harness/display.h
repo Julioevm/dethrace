@@ -7,6 +7,19 @@ typedef enum {
     eVehicleShadowsHigh
 } tVehicleShadows;
 
+typedef enum {
+    eLightingClassic,
+    eLightingDynamic,
+    eLightingHigh
+} tLightingQuality;
+
+typedef enum {
+    eDrawClassic,
+    eDraw2x = 2,
+    eDraw4x = 4,
+    eDraw8x = 8
+} tDrawDistance;
+
 typedef struct {
     int monitor;
     int vsync;
@@ -15,8 +28,13 @@ typedef struct {
     int width;
     int height;
     tVehicleShadows vehicle_shadows;
+    tLightingQuality lighting;
+    tDrawDistance draw_distance;
 } tDisplayOptions;
 
+float DisplayDrawScale(tDrawDistance distance, int map, int opengl);
+float DisplayTrackRange(float far_plane, float factor, float scale);
+float DisplayModelThreshold(float minimum_squared, float scale, int switching_to_coarser);
 void DisplayResolution(tDisplayOptions* options, const char* value);
 void DisplaySize(tDisplayOptions* options, int desktop_width, int desktop_height);
 double FrameWait(double* deadline, double now, double fps);

@@ -4507,6 +4507,7 @@ void MungeCarGraphics(tU32 pFrame_period) {
             || (gCurrent_net_game->type == eNet_game_type_tag && gThis_net_player_index != gIt_or_fox))) {
         gProgram_state.current_car.power_up_levels[1] = 0;
     }
+    float draw_scale = RaceDrawScale();
     SetAmbientPratCam(&gProgram_state.current_car);
     if (gProgram_state.cockpit_on) {
         SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 1);
@@ -4702,7 +4703,9 @@ void MungeCarGraphics(tU32 pFrame_period) {
 #undef CAR_IS_IT_OR_FOX
 #endif
             for (j = 0; j < the_car->car_actor_count; j++) {
-                if (the_car->car_model_actors[j].min_distance_squared <= distance_from_camera) {
+                float threshold = DisplayModelThreshold(the_car->car_model_actors[j].min_distance_squared,
+                    draw_scale, j < the_car->current_car_actor);
+                if (threshold <= distance_from_camera) {
                     SwitchCarActor(the_car, j);
                     break;
                 }

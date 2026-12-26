@@ -89,6 +89,7 @@ extern int gX_offset;
 extern int gMap_render_y_i;
 extern int gMirror_on__graphics; // suffix added to avoid duplicate symbol
 extern br_scalar gYon_squared;
+float RaceDrawScale(void);
 
 void TurnOnPaletteConversion(void);
 

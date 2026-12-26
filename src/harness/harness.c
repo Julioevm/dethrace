@@ -527,6 +527,15 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
         harness_game_config.display.monitor = i > 0 ? i - 1 : 0;
     } else if (MATCH("Display", "VSync")) {
         harness_game_config.display.vsync = value[0] != '0';
+    } else if (MATCH("Display", "DrawDistance")) {
+        // Earlier launchers saved Extended (1.5x) and Far (2x).
+        harness_game_config.display.draw_distance = strcasecmp(value, "8x") == 0 ? eDraw8x
+            : strcasecmp(value, "4x") == 0 ? eDraw4x
+            : (strcasecmp(value, "2x") == 0 || strcasecmp(value, "Far") == 0 || strcasecmp(value, "Extended") == 0)
+                ? eDraw2x : eDrawClassic;
+    } else if (MATCH("Display", "Lighting")) {
+        harness_game_config.display.lighting = strcasecmp(value, "High") == 0 ? eLightingHigh
+            : strcasecmp(value, "Dynamic") == 0 ? eLightingDynamic : eLightingClassic;
     } else if (MATCH("Display", "VehicleShadows")) {
         harness_game_config.display.vehicle_shadows = strcasecmp(value, "High") == 0 ? eVehicleShadowsHigh
             : strcasecmp(value, "Dynamic") == 0 ? eVehicleShadowsDynamic : eVehicleShadowsClassic;

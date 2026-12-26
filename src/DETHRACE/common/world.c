@@ -3327,6 +3327,7 @@ void FunkThoseTronics(void) {
     br_pixelmap* old_colour_map;
 
     if (gFunkotronics_array != NULL) {
+        br_scalar sight_squared = RaceDrawScale() > 1.f ? gYon_squared * BR_SQR(1.02f) : gSight_distance_squared;
         DontLetFlicFuckWithPalettes();
         the_time = GetTotalTime();
         f_the_time = (float)the_time;
@@ -3337,7 +3338,7 @@ void FunkThoseTronics(void) {
                         if (((the_proximity->v[0] - gOur_pos->v[0]) * (the_proximity->v[0] - gOur_pos->v[0])
                                 + ((the_proximity->v[2] - gOur_pos->v[2]) * (the_proximity->v[2] - gOur_pos->v[2])
                                     + (the_proximity[0].v[1] - gOur_pos->v[1]) * (the_proximity[0].v[1] - gOur_pos->v[1])))
-                            <= gSight_distance_squared) {
+                            <= sight_squared) {
                             j = -1;
                             break;
                         }

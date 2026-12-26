@@ -18,12 +18,12 @@ Choose **Carmageddon** or **Splat Pack** on the Play tab. The launcher checks co
 
 **Save** updates changed settings in the preferences file. **Play game** saves and starts Dethrace. You can still start the game directly. On Linux, both programs respect `XDG_DATA_HOME`.
 
-- **Play** opens with the preset matching your saved settings. **Modern** enables modern handling, suspension damping, collision response, the modern chase camera and HUD, desktop resolution, dynamic shadows and controller vibration. **Classic** restores the classic values for these features. Both presets preserve controller mappings and other personal preferences. The launcher shows **Custom** when the preset settings differ from both presets.
+- **Play** opens with the preset matching your saved settings. **Modern** enables modern handling, suspension damping, collision response, the modern chase camera and HUD, desktop resolution, 4× draw distance, dynamic shadows and controller vibration. **Classic** restores the classic values for these features. Both presets preserve controller mappings and other personal preferences. The launcher shows **Custom** when the preset settings differ from both presets.
 - **Test Drive** launches [asset-free maps](../README.md#test-drive) using the Handling tab settings. The launcher remembers `Map` (derby, eight or oval), `Opponents` (0–7), `Pace` (Slow, Normal or Fast) and `FrameCap` (30, 60 or 120) in `[TestDrive]`. These options are independent of normal races.
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
 - **Camera** selects the chase preset and adjusts follow behavior.
-- **Display** sets the window mode, monitor, external race resolution, frame limit, vehicle shadows and vertical sync.
+- **Display** sets the window mode, monitor, external race resolution, frame limit, draw distance, vehicle shadows, lighting and vertical sync.
 - **Extras** groups legacy graphics, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
 
 ## Example dethrace.ini file
@@ -75,7 +75,9 @@ SelfCentringSpeed = 1.0
 [Display]
 Monitor = 1
 Resolution = Classic
+DrawDistance = Classic
 VehicleShadows = Classic
+Lighting = Classic
 VSync = 1
 
 [HUD]
@@ -133,10 +135,20 @@ AdapterName = ""
 | --- | --- | --- |
 | `Monitor` | `1` | Choose a display by SDL order, starting at 1. Unavailable numbers fall back to the first display. Window placement depends on the desktop environment. |
 | `Resolution` | `Classic` | Choose Desktop to match SDL display bounds, or a size such as 1920x1080 or 3440x1440. |
+| `DrawDistance` | `Classic` | Choose `2x`, `4x` or `8x` to multiply the main race camera's original range. |
 | `VehicleShadows` | `Classic` | Choose `Dynamic` for vehicle silhouettes or `High` for finer detail and smoother edges. |
+| `Lighting` | `Classic` | Choose `Dynamic` for the viewed car and explosion flashes or `High` to include up to three nearby active cars. |
 | `VSync` | `1` | Request synchronized presentation. Set to 0 to allow tearing and remove the refresh-rate cap. |
 
+**Modern** selects 4× and **Classic** restores the original range. To override either preset, choose **Display → Draw distance** after selecting the preset. Older INI values `Extended` and `Far` both load as 2×.
+
+At 2×, 4× and 8× the software renderer draws track sections out to the increased clipping distance, overriding the separate in-game track detail cutoff. It keeps detailed vehicle models visible farther away and delays switching to a simpler model by another 10% as a car recedes. The map and mirror keep their original clipping distances. Test Drive and OpenGL/3dfx use their existing rendering.
+
+Try 8× on large open maps. Compare frame times with 4× on the same route and check distant surfaces for flicker. Track fog and darkness can still obscure distant scenery.
+
 In the launcher, select **Display → Vehicle shadows → Dynamic** or **Dynamic (high)**. The in-game shadow setting controls which vehicles cast shadows. Both dynamic modes project the current car mesh along a fixed light direction onto visible track surfaces. Translucent shadows fade as the car rises. High uses a 192×192 shadow map per car with extra edge filtering. Dynamic uses 96×96. OpenGL/3dfx falls back to Classic.
+
+Select **Display → Lighting → Dynamic** or **Dynamic (high)** after choosing a Play preset. Both presets reset lighting to Classic. Headlights brighten surfaces ahead of the car, braking casts red light behind it, and explosion smoke produces a fading orange flash. Lighting works independently of shadows in the main software race view. It uses the race palette and visible surface depth, so light can spill through thin walls. Replays omit brake lighting because they lack brake pressure data. The map, mirror, Test Drive and OpenGL/3dfx retain their original rendering.
 
 The experimental resolution override renders the external software view at the chosen dimensions and widens the horizontal view while preserving vertical framing. HUD graphics stay centred at their original proportions. Menus, cockpit, map, reduced-size views and 3dfx keep their original render sizes. The **High resolution** option in Extras still controls the classic graphics mode.
 

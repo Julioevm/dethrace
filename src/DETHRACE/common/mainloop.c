@@ -707,9 +707,12 @@ tRace_result MainGameLoop(void) {
         BrActorToActorMatrix34(&gCamera_to_world, gCamera, gUniverse_actor);
         BrActorToActorMatrix34(&gRearview_camera_to_world, gRearview_camera, gUniverse_actor);
         gCamera_to_horiz_angle = FastScalarArcTan2(gCamera_to_world.m[2][1], gCamera_to_world.m[1][1]);
-        gYon_squared = ((br_camera*)gCamera->type_data)->yon_z * ((br_camera*)gCamera->type_data)->yon_z
-            * gYon_multiplier
-            * gYon_multiplier;
+        br_scalar yon = ((br_camera*)gCamera->type_data)->yon_z;
+        float draw_scale = RaceDrawScale();
+        // The race camera already incorporates the track multiplier. Retain
+        // the legacy extra multiplier only for classic visibility checks.
+        gYon_squared = draw_scale > 1.f ? BR_SQR(yon * draw_scale)
+                                      : yon * yon * gYon_multiplier * gYon_multiplier;
         if (!gAction_replay_mode) {
             CheckCheckpoints();
         }
