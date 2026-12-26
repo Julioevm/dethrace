@@ -74,7 +74,7 @@ static void CheckTexture(int size) {
     track->model = BrModelAdd(model);
     struct v11group* group = ((struct v11model*)model->prepared)->groups;
     group->user = mat;
-    PrepareTrackMipmaps(track, palette[0], NULL);
+    PrepareTrackMipmaps(track, palette[0], NULL, 0);
     BrMatrix34Translate(&camera->t.t.mat, 0, 0, 1.5f);
     SelectTrackMipmaps(data, &camera->t.t.mat, 128);
     assert(group->stored == mat->stored);
@@ -98,11 +98,46 @@ static void CheckTexture(int size) {
     assert(Sample(world, camera, colour, depth) == 99);
     RestoreTrackMipmaps();
 
-    PrepareTrackMipmaps(track, palette[0], Animated);
+    PrepareTrackMipmaps(track, palette[0], NULL, 1);
+    // At 8 pixels per texel the original sampler shows only black or white.
+    // Bilinear sampling also produces grey pixels at the checkerboard edges.
+    BrMatrix34Translate(&camera->t.t.mat, 0, 0, .25f);
+    SelectTrackMipmaps(data, &camera->t.t.mat, 128);
+    assert(group->stored != mat->stored);
+    Sample(world, camera, colour, depth);
+    int grey = 0, solid = 0;
+    for (int y = 16; y < 112; ++y) {
+        for (int x = 16; x < 112; ++x) {
+            int pixel = ((br_uint_8*)colour->pixels)[y * colour->row_bytes + x];
+            grey += pixel == 99;
+            solid += pixel == 1 || pixel == 2;
+        }
+    }
+    assert(grey > 0 && solid > 0);
+    assert(grey + solid == 96 * 96);
+    // Existing closer geometry must survive the filtered pass.
+    BrPixelmapFill(colour, 17);
+    BrPixelmapRectangleFill(depth, 0, 0, 128, 128, 1);
+    BrZbSceneRender(world, camera, colour, depth);
+    assert(((br_uint_8*)colour->pixels)[64 * colour->row_bytes + 63] == 17);
+    RestoreTrackMipmaps();
+    assert(group->stored == mat->stored);
+    BrMatrix34Translate(&camera->t.t.mat, 0, 0, 5);
+    SelectTrackMipmaps(data, &camera->t.t.mat, 128);
+    assert(Sample(world, camera, colour, depth) == 99);
+    RestoreTrackMipmaps();
+
+    // Exercise a distant level after drawing the full-size texture.
+    BrMatrix34Translate(&camera->t.t.mat, 0, 0, 80);
+    SelectTrackMipmaps(data, &camera->t.t.mat, 128);
+    assert(Sample(world, camera, colour, depth) == 99);
+    RestoreTrackMipmaps();
+
+    PrepareTrackMipmaps(track, palette[0], Animated, 1);
     SelectTrackMipmaps(data, &camera->t.t.mat, 128);
     assert(group->stored == mat->stored);
     ((br_uint_8*)map->pixels)[0] = 0;
-    PrepareTrackMipmaps(track, palette[0], NULL);
+    PrepareTrackMipmaps(track, palette[0], NULL, 1);
     SelectTrackMipmaps(data, &camera->t.t.mat, 128);
     assert(group->stored == mat->stored);
     FreeTrackMipmaps();

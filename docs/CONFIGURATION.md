@@ -138,7 +138,7 @@ AdapterName = ""
 | `Monitor` | `1` | Choose a display by SDL order, starting at 1. Unavailable numbers fall back to the first display. Window placement depends on the desktop environment. |
 | `Resolution` | `Classic` | Choose Desktop to match SDL display bounds, or a size such as 1920x1080 or 3440x1440. |
 | `DrawDistance` | `Classic` | Choose `2x`, `4x` or `8x` to multiply the main race camera's original range. |
-| `TextureFiltering` | `Classic` | Choose `Mipmapped` to reduce shimmer on distant track surfaces in the software renderer. |
+| `TextureFiltering` | `Classic` | `Mipmapped` reduces distant shimmer. `Bilinear` also smooths nearby track textures in the software renderer. |
 | `VehicleShadows` | `Classic` | Choose `Dynamic` for vehicle silhouettes or `High` for finer detail and smoother edges. |
 | `Lighting` | `Classic` | Choose `Dynamic` for the viewed car and explosion flashes or `High` to include up to three nearby active cars. |
 | `VSync` | `1` | Request synchronized presentation. Set to 0 to allow tearing and remove the refresh-rate cap. |
@@ -151,7 +151,9 @@ Try 8× on large open maps. Compare frame times with 4× on the same route and c
 
 **Modern** enables mipmapping and **Classic** restores the original filtering. You can override either preset under **Display → Texture filtering**. Mipmapping works independently of draw distance. It builds smaller versions of opaque square track textures at load time, averaging colours in RGB and matching them to the race palette. Supported sizes are 32, 64, 128, 256 and 512 pixels per side.
 
-The main software race view selects one level per group of surfaces sharing a material within a model. Large groups close to the camera can retain full detail at their far ends. Animated and transparent textures, cars, sprites, the HUD, menus, mirror, map, Test Drive and OpenGL/3dfx keep their original sampling. This option does not add bilinear filtering.
+Select **Bilinear** for smoother roads and walls up close. It uses the same mip levels, blends the four nearest texels in RGB and matches the result to the game palette. This can soften fine markings and increase frame times, especially at high resolutions. Materials with special shading keep the standard mipmap sampler.
+
+The main software race view selects one level per group of surfaces sharing a material within a model. Large groups close to the camera can retain full detail at their far ends. Animated and transparent textures, cars, sprites, the HUD, menus, mirror, map, Test Drive and OpenGL/3dfx keep their original sampling.
 
 In the launcher, select **Display → Vehicle shadows → Dynamic** or **Dynamic (high)**. The in-game shadow setting controls which vehicles cast shadows. Both dynamic modes project the current car mesh along a fixed light direction onto visible track surfaces. Translucent shadows fade as the car rises. High uses a 192×192 shadow map per car with extra edge filtering. Dynamic uses 96×96. OpenGL/3dfx falls back to Classic.
 

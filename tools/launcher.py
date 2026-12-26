@@ -396,7 +396,7 @@ class Launcher:
             ("General", "Windowed"): {"0": "Borderless fullscreen", "1": "Windowed"},
             ("Display", "VehicleShadows"): {"Classic": "Classic", "Dynamic": "Dynamic", "High": "Dynamic (high)"},
             ("Display", "Lighting"): {"Classic": "Classic", "Dynamic": "Dynamic", "High": "Dynamic (high)"},
-            ("Display", "TextureFiltering"): {"Classic": "Classic", "Mipmapped": "Mipmapped"},
+            ("Display", "TextureFiltering"): {value: value for value in ("Classic", "Mipmapped", "Bilinear")},
             ("Display", "DrawDistance"): {value: value for value in ("Classic", "2x", "4x", "8x")},
             ("General", "FPSLimit"): {"0": "Unlimited", **{str(n): f"{n} fps" for n in (30, 60, 75, 90, 120, 144, 165, 240)}},
         }
@@ -424,8 +424,8 @@ class Launcher:
         ttk.Checkbutton(display, text="Vertical sync", variable=self.field("Display", "VSync", "1")).grid(
             row=8, column=0, sticky="w", pady=6)
         ttk.Label(display, foreground=SOFT, wraplength=430,
-                  text="Mipmapping reduces shimmer on distant track textures. It requires software "
-                       "rendering, as do longer draw distances, dynamic shadows and lighting.").grid(
+                  text="Mipmapped reduces distant shimmer. Bilinear also smooths nearby track "
+                       "textures. Both options require software rendering.").grid(
             row=9, column=0, columnspan=2, sticky="w", pady=6)
         self.hud_settings = (("Scale", "HUD scale (%)", "100", 75, 150),
                              ("SafeArea", "Safe-area margin (%)", "3", 0, 15))

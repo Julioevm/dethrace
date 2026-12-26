@@ -3174,8 +3174,9 @@ void LoadTrack(char* pFile_name, tTrack_spec* pTrack_spec, tRace_info* pRace_inf
 #ifdef DETHRACE_3DFX_PATCH
     FreeExceptions();
 #endif
-    if (harness_game_config.display.mipmapping && !harness_game_config.opengl_3dfx_mode && gOrig_render_palette) {
-        PrepareTrackMipmaps(pTrack_spec->the_actor, gOrig_render_palette->pixels, AnimatedTrackMaterial);
+    if (harness_game_config.display.texture_filter != eFilterClassic && !harness_game_config.opengl_3dfx_mode && gOrig_render_palette) {
+        PrepareTrackMipmaps(pTrack_spec->the_actor, gOrig_render_palette->pixels, AnimatedTrackMaterial,
+            harness_game_config.display.texture_filter == eFilterBilinear);
     }
 }
 
@@ -3259,7 +3260,7 @@ void FreeTrack(tTrack_spec* pTrack_spec) {
 // FUNCTION: CARM95 0x0043cf8c
 void ProcessTrack(br_actor* pWorld, tTrack_spec* pTrack_spec, br_actor* pCamera, br_matrix34* pCamera_to_world_transform, int pRender_blends) {
 
-    int mipmapped = harness_game_config.display.mipmapping && !harness_game_config.opengl_3dfx_mode
+    int mipmapped = harness_game_config.display.texture_filter != eFilterClassic && !harness_game_config.opengl_3dfx_mode
         && !pRender_blends && !gMap_mode && pCamera == gCamera && gRender_screen->type == BR_PMT_INDEX_8;
     if (mipmapped) {
         SelectTrackMipmaps(pCamera->type_data, pCamera_to_world_transform, gRender_screen->height);

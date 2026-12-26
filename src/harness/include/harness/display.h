@@ -20,6 +20,12 @@ typedef enum {
     eDraw8x = 8
 } tDrawDistance;
 
+typedef enum {
+    eFilterClassic,
+    eFilterMipmapped,
+    eFilterBilinear
+} tTextureFilter;
+
 typedef struct {
     int monitor;
     int vsync;
@@ -30,7 +36,7 @@ typedef struct {
     tVehicleShadows vehicle_shadows;
     tLightingQuality lighting;
     tDrawDistance draw_distance;
-    int mipmapping;
+    tTextureFilter texture_filter;
 } tDisplayOptions;
 
 float DisplayDrawScale(tDrawDistance distance, int map, int opengl);

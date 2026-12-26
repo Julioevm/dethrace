@@ -135,8 +135,8 @@ if(BUILD_TESTS AND NOT MSVC_42_FOR_RECCMP)
     target_link_libraries(dethrace_physics_test PRIVATE compile_with_werror)
     add_test(NAME dethrace_physics COMMAND dethrace_physics_test)
 
-    add_executable(dethrace_mipmap_test tests/mipmap.c src/DETHRACE/common/mipmap.c)
-    target_include_directories(dethrace_mipmap_test PRIVATE src/DETHRACE/common)
+    add_executable(dethrace_mipmap_test tests/mipmap.c src/DETHRACE/common/mipmap.c src/DETHRACE/common/bilinear.c)
+    target_include_directories(dethrace_mipmap_test PRIVATE src/DETHRACE/common lib/BRender-v1.3.2/drivers)
     target_link_libraries(dethrace_mipmap_test PRIVATE BRender::Full BRender::DDI compile_with_werror)
     add_test(NAME dethrace_mipmap COMMAND dethrace_mipmap_test)
 

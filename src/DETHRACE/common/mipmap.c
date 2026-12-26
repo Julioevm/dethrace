@@ -1,4 +1,6 @@
 #include "mipmap.h"
+#include "bilinear.h"
+#include "brddi.h"
 #include "formats.h"
 #include <float.h>
 #include <math.h>
@@ -11,7 +13,7 @@ typedef struct MipChain {
     struct MipChain* next;
     br_material* source;
     br_pixelmap* original;
-    br_material* levels[MAX_LEVELS];
+    br_material* levels[MAX_LEVELS + 1];
     int count;
 } MipChain;
 
@@ -27,6 +29,7 @@ typedef struct MipGroup {
 
 static MipChain* chains;
 static MipGroup* groups;
+static br_token_value* bilinear_tokens;
 
 // Cache exact RGB matches during track loading. Index zero is the colour key.
 static br_uint_32 matches[32768];
@@ -73,8 +76,12 @@ static int Eligible(br_material* mat) {
 // BRender's unlit 128x128 perspective path (TriangleRender_ZPT_I8_D16_128)
 // calls BrAbort. Keep the 128-level detail by repeating each texel 2x2 in
 // a supported 256x256 map. Sub-32 levels likewise use the 32x32 rasterizer.
-static br_pixelmap* Downsample(br_pixelmap* src, int size, const br_uint_8* palette) {
-    int width = size == 128 ? 256 : size < 32 ? 32 : size;
+static br_pixelmap* Downsample(br_pixelmap* src, int size, const br_uint_8* palette, int bilinear) {
+    // The custom sampler supports native level sizes and needs the actual texel spacing.
+    int width = size;
+    if (!bilinear) {
+        width = size == 128 ? 256 : size < 32 ? 32 : size;
+    }
     int repeat = width / size;
     int step = src->width / (size * 2);
     br_pixelmap* dst = BrPixelmapAllocate(BR_PMT_INDEX_8, width, width, NULL, 0);
@@ -103,6 +110,19 @@ static br_pixelmap* Downsample(br_pixelmap* src, int size, const br_uint_8* pale
     return dst;
 }
 
+static br_material* MakeLevel(br_material* source, br_pixelmap* map, br_token_value* filter) {
+    br_material* level = BrMaterialAllocate(NULL);
+    *level = *source;
+    level->identifier = NULL;
+    level->stored = NULL;
+    level->colour_map = map;
+    if (filter) {
+        level->extra_prim = filter;
+    }
+    BrMaterialAdd(level);
+    return level;
+}
+
 static MipChain* FindChain(br_material* mat, const br_uint_8* palette, int (*is_animated)(br_material*)) {
     for (MipChain* chain = chains; chain; chain = chain->next) {
         if (chain->source == mat) {
@@ -121,16 +141,16 @@ static MipChain* FindChain(br_material* mat, const br_uint_8* palette, int (*is_
         return chain;
     }
     br_pixelmap* src = chain->original;
+    // Leave specialised shading and blending to the stock primitives.
+    int shaded = mat->flags & (BR_MATF_LIGHT | BR_MATF_PRELIT | BR_MATF_DECAL);
+    br_token_value* filter = shaded || mat->extra_prim || mat->index_fog ? NULL : bilinear_tokens;
+    if (filter) {
+        chain->levels[0] = MakeLevel(mat, src, filter);
+    }
     for (int size = src->width / 2; size >= 4 && chain->count < MAX_LEVELS; size /= 2) {
-        src = Downsample(src, size, palette);
+        src = Downsample(src, size, palette, filter != NULL);
         BrMapAdd(src);
-        br_material* level = BrMaterialAllocate(NULL);
-        *level = *mat;
-        level->identifier = NULL;
-        level->stored = NULL;
-        level->colour_map = src;
-        BrMaterialAdd(level);
-        chain->levels[chain->count++] = level;
+        chain->levels[++chain->count] = MakeLevel(mat, src, filter);
     }
     return chain;
 }
@@ -199,10 +219,18 @@ static void PrepareActor(br_actor* actor, br_matrix34* parent, const br_uint_8* 
     }
 }
 
-void PrepareTrackMipmaps(br_actor* track, const br_uint_8* palette, int (*is_animated)(br_material*)) {
+void PrepareTrackMipmaps(br_actor* track, const br_uint_8* palette, int (*is_animated)(br_material*), int bilinear) {
     br_matrix34 identity;
     FreeTrackMipmaps();
     memset(matches, 0, sizeof(matches));
+    bilinear_tokens = NULL;
+    if (bilinear) {
+        static br_uint_8 rgb555[32768];
+        for (int i = 0; i < 32768; ++i) {
+            rgb555[i] = MatchColour(palette, (i & 31) * 8 + 4, ((i >> 5) & 31) * 8 + 4, (i >> 10) * 8 + 4);
+        }
+        bilinear_tokens = BilinearPrimitive(palette, rgb555);
+    }
     BrMatrix34Identity(&identity);
     PrepareActor(track, &identity, palette, is_animated);
 }
@@ -230,14 +258,22 @@ void SelectTrackMipmaps(br_camera* camera, const br_matrix34* camera_to_world, i
         while (entry->level > 0 && ratio < .5f * (1 << (2 * entry->level))) {
             --entry->level;
         }
-        if (entry->level) {
+        if (chain->levels[entry->level]) {
             entry->saved = entry->group->stored;
-            entry->group->stored = chain->levels[entry->level - 1]->stored;
+            entry->group->stored = chain->levels[entry->level]->stored;
         }
     }
 }
 
 void RestoreTrackMipmaps(void) {
+    // The software driver's stateDefault does not reset custom_block.
+    // Avoid leaking the track sampler into subsequently created materials.
+    if (bilinear_tokens) {
+        br_value clear;
+        clear.p = NULL;
+        br_renderer* renderer = BrV1dbRendererQuery();
+        RendererPartSet(renderer, BRT_PRIMITIVE, 0, BRT_PRIMITIVE_BLOCK_P, clear);
+    }
     for (MipGroup* entry = groups; entry; entry = entry->next) {
         if (entry->saved) {
             entry->group->stored = entry->saved;
@@ -247,6 +283,7 @@ void RestoreTrackMipmaps(void) {
 }
 
 void FreeTrackMipmaps(void) {
+    bilinear_tokens = NULL;
     while (groups) {
         MipGroup* entry = groups;
         groups = entry->next;
@@ -255,7 +292,11 @@ void FreeTrackMipmaps(void) {
     while (chains) {
         MipChain* chain = chains;
         chains = chain->next;
-        for (int i = 0; i < chain->count; ++i) {
+        if (chain->levels[0]) {
+            BrMaterialRemove(chain->levels[0]);
+            BrMaterialFree(chain->levels[0]);
+        }
+        for (int i = 1; i <= chain->count; ++i) {
             br_material* level = chain->levels[i];
             br_pixelmap* map = level->colour_map;
             BrMaterialRemove(level);

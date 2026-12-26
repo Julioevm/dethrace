@@ -34,6 +34,7 @@ target_include_directories(dethrace
     ${CMAKE_CURRENT_SOURCE_DIR}
     common
     pd
+    PRIVATE ${PROJECT_SOURCE_DIR}/lib/BRender-v1.3.2/drivers
 )
 
 if(DETHRACE_ASAN)
@@ -150,6 +151,8 @@ target_sources(dethrace PRIVATE
     common/graphics.h
     common/lighting.c
     common/lighting.h
+    common/bilinear.c
+    common/bilinear.h
     common/mipmap.c
     common/mipmap.h
     common/shadow.c
