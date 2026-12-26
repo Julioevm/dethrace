@@ -23,14 +23,27 @@ static void hud(int width, int height) {
     static unsigned char pixels[3440 * 1440], ui[640 * 480], snapshot[640 * 480];
     int x = (width - height * 4 / 3) / 2;
     memset(pixels, 42, sizeof(pixels));
-    DisplayHud(pixels, width, height, width, ui, 640, 480, 640, snapshot, 0);
+    DisplayHud(pixels, width, height, width, ui, 640, 480, 640, snapshot, 0, 0, 0);
     assert(ui[0] == 42);
     ui[0] = 77;
     pixels[width * height - 1] = 123;
-    DisplayHud(pixels, width, height, width, ui, 640, 480, 640, snapshot, 1);
+    DisplayHud(pixels, width, height, width, ui, 640, 480, 640, snapshot, 1, 0, 0);
     assert(pixels[x] == 77 && pixels[width * height - 1] == 123);
     if (x > 0) {
         assert(pixels[x - 1] == 42);
+    }
+    memset(pixels, 42, sizeof(pixels));
+    int sample = (height / 480) / 2;
+    pixels[sample * width + sample] = 15;
+    DisplayHud(pixels, width, height, width, ui, 640, 480, 640, snapshot, 0, 120, 110);
+    assert(ui[0] == 15);
+    ui[0] = 77;
+    ui[120] = 88;
+    DisplayHud(pixels, width, height, width, ui, 640, 480, 640, snapshot, 1, 120, 110);
+    assert(pixels[0] == 77);
+    assert(pixels[x + 120 * height / 480] == 88);
+    if (x > 0) {
+        assert(pixels[x] == 42);
     }
 }
 

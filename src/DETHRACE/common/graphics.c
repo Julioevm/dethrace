@@ -2012,10 +2012,23 @@ static int UseRaceScene(void) {
     return race_scene->width == options->width && race_scene->height == options->height;
 }
 
-static void RaceHud(int composite) {
+static void RaceHud(int composite, int modern_hud) {
+    int corner_width = 0;
+    int corner_height = 0;
+    if (modern_hud && !gAusterity_mode && gPrat_buffer) {
+        tCar_spec* car = &gProgram_state.current_car;
+        corner_width = car->prat_right - car->prat_left;
+        if (car->prat_cam_right) {
+            corner_width += car->prat_cam_right->width;
+        }
+        corner_height = car->prat_bottom;
+        if (car->prat_cam_bottom) {
+            corner_height += car->prat_cam_bottom->height;
+        }
+    }
     DisplayHud(race_scene->pixels, race_scene->width, race_scene->height, race_scene->row_bytes,
         gBack_screen->pixels, gBack_screen->width, gBack_screen->height, gBack_screen->row_bytes,
-        hud_snapshot, composite);
+        hud_snapshot, composite, corner_width, corner_height);
 }
 
 static br_pixelmap* hud_messages;
@@ -2071,6 +2084,7 @@ void RenderAFrame(int pDepth_mask_on) {
     br_scalar original_yon = camera->yon_z;
     int use_scene = UseRaceScene();
     int modern_hud = ModernRaceHud();
+    int corner_portrait;
     tRaceHud hud = { 0 };
     int cat;
     int i;
@@ -2111,6 +2125,8 @@ void RenderAFrame(int pDepth_mask_on) {
 #endif
 
     the_time = GetTotalTime();
+    corner_portrait = modern_hud && (gProgram_state.prat_cam_on
+        || the_time - gProgram_state.pratcam_move_start <= 400);
     old_pixels = gRender_screen->pixels;
     cockpit_on = gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0 && !gMap_mode;
     gMirror_on__graphics = gProgram_state.mirror_on && cockpit_on && gProgram_state.which_view == eView_forward;
@@ -2302,7 +2318,7 @@ void RenderAFrame(int pDepth_mask_on) {
         camera->aspect = original_aspect;
         gRender_screen = original_screen;
         gDepth_buffer = original_depth;
-        RaceHud(0);
+        RaceHud(0, corner_portrait);
     }
     gCamera->t.t.mat = old_camera_matrix;
 #ifdef DETHRACE_3DFX_PATCH
@@ -2531,7 +2547,7 @@ void RenderAFrame(int pDepth_mask_on) {
             gHarness_platform.SetRaceHud(&hud);
         }
         if (use_scene) {
-            RaceHud(1);
+            RaceHud(1, corner_portrait);
             gHarness_platform.Swap(race_scene);
         } else {
             PDScreenBufferSwap(0);

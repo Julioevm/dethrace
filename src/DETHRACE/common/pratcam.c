@@ -467,8 +467,8 @@ void DoPratcam(tU32 pThe_time, int modern_hud) {
     left_image = gProgram_state.current_car.prat_cam_left;
     right_image = gProgram_state.current_car.prat_cam_right;
     if (modern_hud) {
-        // Anchor the outside of the frame to the left edge.
-        frame_shift = (left_image ? left_image->width : 0) - gProgram_state.current_car.prat_left;
+        // Align the portrait itself with the left edge, clipping the left border.
+        frame_shift = -gProgram_state.current_car.prat_left;
     }
     if (right_hand) {
         prat_cam_move_width = gBack_screen->width - gProgram_state.current_car.prat_left + (left_image != NULL ? left_image->width : 0);
@@ -593,7 +593,7 @@ void DoPratcam(tU32 pThe_time, int modern_hud) {
     } else {
         top_border_height = 0;
     }
-    if (left_image != NULL) {
+    if (!modern_hud && left_image != NULL) {
         DRPixelmapRectangleMaskedCopy(gBack_screen,
             gProgram_state.current_car.prat_left - left_image->width + offset,
             gProgram_state.current_car.prat_top - top_border_height + y_offset,

@@ -48,7 +48,8 @@ double FrameWait(double* deadline, double now, double fps);
 
 // Sample the centre of the race view for legacy HUD drawing. Composite
 // only pixels changed by the HUD back onto the full-resolution image.
+// The optional upper-left region uses the scene origin at the same scale.
 void DisplayHud(unsigned char* scene, int width, int height, int pitch,
-    unsigned char* hud, int w, int h, int stride, unsigned char* snapshot, int composite);
+    unsigned char* hud, int w, int h, int stride, unsigned char* snapshot, int composite, int corner_width, int corner_height);
 
 #endif
