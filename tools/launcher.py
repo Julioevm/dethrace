@@ -58,6 +58,7 @@ PRESETS = {
     ("General", "CollisionResponse"): ("0", "1"),
     ("General", "ChaseCamera"): ("Classic", "Modern"),
     ("Display", "Resolution"): ("Classic", "Desktop"),
+    ("Display", "InsetResolution"): ("Classic", "Match race"),
     ("Display", "VehicleShadows"): ("Classic", "Dynamic"),
     ("Display", "Lighting"): ("Classic", "Classic"),
     ("Display", "DrawDistance"): ("Classic", "4x"),
@@ -394,6 +395,7 @@ class Launcher:
         self.choices["Steer"][0].trace_add("write", self.refresh)
         self.display_choices = {
             ("General", "Windowed"): {"0": "Borderless fullscreen", "1": "Windowed"},
+            ("Display", "InsetResolution"): {"Classic": "Classic", "MatchRace": "Match race"},
             ("Display", "VehicleShadows"): {"Classic": "Classic", "Dynamic": "Dynamic", "High": "Dynamic (high)"},
             ("Display", "Lighting"): {"Classic": "Classic", "Dynamic": "Dynamic", "High": "Dynamic (high)"},
             ("Display", "TextureFiltering"): {value: value for value in ("Classic", "Mipmapped", "Bilinear")},
@@ -406,6 +408,7 @@ class Launcher:
             ("Race resolution", "Display", "Resolution", "Classic",
              ("Classic", "Desktop", "1024x768", "1280x720", "1920x1080", "2560x1080",
               "2560x1440", "3440x1440", "3840x2160")),
+            ("Mirror & map window", "Display", "InsetResolution", "Classic", None),
             ("Frame limit", "General", "FPSLimit", "60", None),
             ("Draw distance", "Display", "DrawDistance", "Classic", None),
             ("Texture filtering", "Display", "TextureFiltering", "Classic", None),
@@ -422,11 +425,11 @@ class Launcher:
             ttk.Combobox(display, state="readonly", textvariable=self.field(section, key, default, options),
                          values=values, width=21).grid(row=i, column=1, sticky="e", pady=3)
         ttk.Checkbutton(display, text="Vertical sync", variable=self.field("Display", "VSync", "1")).grid(
-            row=8, column=0, sticky="w", pady=6)
+            row=9, column=0, sticky="w", pady=6)
         ttk.Label(display, foreground=SOFT, wraplength=430,
                   text="Mipmapped reduces distant shimmer. Bilinear also smooths nearby track "
                        "textures. Both options require software rendering.").grid(
-            row=9, column=0, columnspan=2, sticky="w", pady=6)
+            row=10, column=0, columnspan=2, sticky="w", pady=6)
         self.hud_settings = (("Scale", "HUD scale (%)", "100", 75, 150),
                              ("SafeArea", "Safe-area margin (%)", "3", 0, 15))
         saved_style = self.prefs.values.get(("HUD", "Style"), "Classic")

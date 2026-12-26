@@ -31,6 +31,7 @@ typedef struct {
     int vsync;
     int desktop;
     int scene_enabled;
+    int match_insets;
     int width;
     int height;
     tVehicleShadows vehicle_shadows;
@@ -46,9 +47,16 @@ void DisplayResolution(tDisplayOptions* options, const char* value);
 void DisplaySize(tDisplayOptions* options, int desktop_width, int desktop_height);
 double FrameWait(double* deadline, double now, double fps);
 
-// Scale a transparent cockpit overlay from the classic buffer (up to 640 pixels wide).
-void DisplayCockpit(unsigned char* scene, int width, int height, int pitch,
-    const unsigned char* cockpit, int w, int h, int stride);
+typedef struct {
+    int x, y, w, h; // Classic coordinates
+    int width, height, pitch;
+    const unsigned char* pixels;
+} tDisplayInset;
+
+// Sample the live view before the legacy instruments or map markers are drawn.
+void DisplaySampleInset(const tDisplayInset* inset, unsigned char* ui, int w, int h, int stride);
+void DisplayOverlay(unsigned char* scene, int width, int height, int pitch,
+    const unsigned char* ui, int w, int h, int stride, int map, const tDisplayInset* inset);
 
 // Sample the centre of the race view for legacy HUD drawing. Composite
 // only pixels changed by the HUD back onto the full-resolution image.

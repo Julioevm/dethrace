@@ -1992,7 +1992,7 @@ static tU8 hud_snapshot[640 * 480];
 
 static int UseRaceScene(void) {
     tDisplayOptions* options = &harness_game_config.display;
-    if (!options->scene_enabled || gMap_mode || gRender_indent
+    if (!options->scene_enabled || (gMap_mode ? !options->match_insets : gRender_indent)
         || gBack_screen->type != BR_PMT_INDEX_8 || gBack_screen->width > 640 || gBack_screen->height > 480) {
         return 0;
     }
@@ -2010,6 +2010,41 @@ static int UseRaceScene(void) {
         race_depth->origin_x = race_depth->origin_y = 0;
     }
     return race_scene->width == options->width && race_scene->height == options->height;
+}
+
+// The map and mirror are mutually exclusive. Reuse one aligned render target.
+static br_pixelmap* inset_screen;
+static br_pixelmap* inset_depth;
+
+static int PrepareInset(tDisplayInset* inset, int x, int y, int w, int h) {
+    int scale = MIN(race_scene->height, race_scene->width * gBack_screen->height / gBack_screen->width);
+    if (scale <= gBack_screen->height || w <= 0 || h <= 0 || w > gBack_screen->width || h > gBack_screen->height) {
+        return 0;
+    }
+    int width = ((w * scale + gBack_screen->height - 1) / gBack_screen->height + 3) & ~3;
+    int height = (h * scale + gBack_screen->height - 1) / gBack_screen->height;
+    if (inset_screen && (inset_screen->width != width || inset_screen->height != height)) {
+        BrPixelmapFree(inset_depth);
+        BrPixelmapFree(inset_screen);
+        inset_screen = NULL;
+    }
+    if (!inset_screen) {
+        inset_screen = BrPixelmapAllocate(BR_PMT_INDEX_8, width, height, NULL, 0);
+        if (!inset_screen) {
+            return 0;
+        }
+        inset_depth = BrPixelmapMatch(inset_screen, BR_PMMATCH_DEPTH_16);
+        if (!inset_depth) {
+            BrPixelmapFree(inset_screen);
+            inset_screen = NULL;
+            return 0;
+        }
+        inset_screen->origin_x = width / 2;
+        inset_screen->origin_y = height / 2;
+        inset_depth->origin_x = inset_depth->origin_y = 0;
+    }
+    *inset = (tDisplayInset){ x, y, w, h, width, height, inset_screen->row_bytes, inset_screen->pixels };
+    return 1;
 }
 
 static void RaceHud(int composite, int modern_hud) {
@@ -2083,6 +2118,7 @@ void RenderAFrame(int pDepth_mask_on) {
     br_scalar original_aspect = camera->aspect;
     br_scalar original_yon = camera->yon_z;
     int use_scene = UseRaceScene();
+    tDisplayInset inset = { 0 };
     void* scene_pixels = NULL;
     int scene_height = 0;
     int modern_hud = ModernRaceHud();
@@ -2131,7 +2167,7 @@ void RenderAFrame(int pDepth_mask_on) {
         || the_time - gProgram_state.pratcam_move_start <= 400);
     old_pixels = gRender_screen->pixels;
     cockpit_on = gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0 && !gMap_mode;
-    if (gProgram_state.cockpit_on && !cockpit_on) {
+    if (gProgram_state.cockpit_on && !cockpit_on && !gMap_mode) {
         use_scene = 0;
     }
     gMirror_on__graphics = gProgram_state.mirror_on && cockpit_on && gProgram_state.which_view == eView_forward;
@@ -2237,7 +2273,14 @@ void RenderAFrame(int pDepth_mask_on) {
             race_scene->origin_y = race_scene->height / 2;
         }
     }
-    if (use_scene) {
+    if (use_scene && gMap_mode) {
+        use_scene = PrepareInset(&inset, original_screen->base_x, original_screen->base_y,
+            original_screen->width, original_screen->height);
+        if (use_scene) {
+            gRender_screen = inset_screen;
+            gDepth_buffer = inset_depth;
+        }
+    } else if (use_scene) {
         gRender_screen = race_scene;
         gDepth_buffer = race_depth;
         camera->aspect = (br_scalar)race_scene->width / race_scene->height;
@@ -2343,7 +2386,9 @@ void RenderAFrame(int pDepth_mask_on) {
         camera->aspect = original_aspect;
         gRender_screen = original_screen;
         gDepth_buffer = original_depth;
-        if (cockpit_on) {
+        if (gMap_mode) {
+            DisplaySampleInset(&inset, gBack_screen->pixels, gBack_screen->width, gBack_screen->height, gBack_screen->row_bytes);
+        } else if (cockpit_on) {
             race_scene->pixels = scene_pixels;
             race_scene->height = race_depth->height = scene_height;
             race_scene->origin_y = scene_height / 2;
@@ -2386,10 +2431,18 @@ void RenderAFrame(int pDepth_mask_on) {
 #endif
 
 #endif
-        BrPixelmapFill(gRearview_depth_buffer, 0xFFFFFFFF);
+        br_pixelmap* mirror = gRearview_screen;
+        br_pixelmap* mirror_depth = gRearview_depth_buffer;
+        if (use_scene && harness_game_config.display.match_insets
+            && PrepareInset(&inset, gScreen_wobble_x + gProgram_state.current_car.mirror_left,
+                gScreen_wobble_y + gProgram_state.current_car.mirror_top, mirror->width, mirror->height)) {
+            mirror = inset_screen;
+            mirror_depth = inset_depth;
+        }
+        BrPixelmapFill(mirror_depth, 0xFFFFFFFF);
         gRendering_mirror = 1;
         DoSpecialCameraEffect(gRearview_camera, &gRearview_camera_to_world);
-        ConditionallyFillWithSky(gRearview_screen);
+        ConditionallyFillWithSky(mirror);
 #ifdef DETHRACE_3DFX_PATCH
         PDUnlockRealBackScreen(1);
 
@@ -2399,24 +2452,24 @@ void RenderAFrame(int pDepth_mask_on) {
         BrPixelmapFlush(gBack_screen);
         // ---
 #endif
-        BrZbSceneRenderBegin(gUniverse_actor, gRearview_camera, gRearview_screen, gRearview_depth_buffer);
+        BrZbSceneRenderBegin(gUniverse_actor, gRearview_camera, mirror, mirror_depth);
         ProcessNonTrackActors(
-            gRearview_screen,
-            gRearview_depth_buffer,
+            mirror,
+            mirror_depth,
             gRearview_camera,
             &gRearview_camera_to_world,
             &old_mirror_cam_matrix);
         ProcessTrack(gUniverse_actor, &gProgram_state.track_spec, gRearview_camera, &gRearview_camera_to_world, 0);
         RenderLollipops();
-        DepthEffectSky(gRearview_screen, gRearview_depth_buffer, gRearview_camera, &gRearview_camera_to_world);
-        DepthEffect(gRearview_screen, gRearview_depth_buffer, gRearview_camera, &gRearview_camera_to_world);
+        DepthEffectSky(mirror, mirror_depth, gRearview_camera, &gRearview_camera_to_world);
+        DepthEffect(mirror, mirror_depth, gRearview_camera, &gRearview_camera_to_world);
         if (!gAusterity_mode) {
             ProcessTrack(gUniverse_actor, &gProgram_state.track_spec, gRearview_camera, &gRearview_camera_to_world, 1);
         }
         RenderSplashes();
 #ifdef DETHRACE_3DFX_PATCH
-        RenderSmoke(gRearview_screen, gRearview_depth_buffer, gRearview_camera, &gRearview_camera_to_world, gFrame_period);
-        RenderSparks(gRearview_screen, gRearview_depth_buffer, gRearview_camera, &gRearview_camera_to_world, gFrame_period);
+        RenderSmoke(mirror, mirror_depth, gRearview_camera, &gRearview_camera_to_world, gFrame_period);
+        RenderSparks(mirror, mirror_depth, gRearview_camera, &gRearview_camera_to_world, gFrame_period);
 #endif
         BrZbSceneRenderEnd();
 #ifdef DETHRACE_3DFX_PATCH
@@ -2439,7 +2492,7 @@ void RenderAFrame(int pDepth_mask_on) {
                 0,
                 gCurrent_graf_data->total_cock_width,
                 gCurrent_graf_data->total_cock_height);
-            if (gMirror_on__graphics) {
+            if (gMirror_on__graphics && !inset.pixels) {
                 BrPixelmapRectangleCopy(
                     gBack_screen,
                     gScreen_wobble_x + gProgram_state.current_car.mirror_left,
@@ -2452,6 +2505,9 @@ void RenderAFrame(int pDepth_mask_on) {
             }
         }
 #endif
+        if (inset.pixels) {
+            DisplaySampleInset(&inset, gBack_screen->pixels, gBack_screen->width, gBack_screen->height, gBack_screen->row_bytes);
+        }
         if (!modern_hud) {
             DimAFewBits();
         }
@@ -2582,9 +2638,10 @@ void RenderAFrame(int pDepth_mask_on) {
             gHarness_platform.SetRaceHud(&hud);
         }
         if (use_scene) {
-            if (cockpit_on) {
-                DisplayCockpit(race_scene->pixels, race_scene->width, race_scene->height, race_scene->row_bytes,
-                    gBack_screen->pixels, gBack_screen->width, gBack_screen->height, gBack_screen->row_bytes);
+            if (cockpit_on || gMap_mode) {
+                DisplayOverlay(race_scene->pixels, race_scene->width, race_scene->height, race_scene->row_bytes,
+                    gBack_screen->pixels, gBack_screen->width, gBack_screen->height, gBack_screen->row_bytes,
+                    gMap_mode != 0, inset.pixels ? &inset : NULL);
             } else {
                 RaceHud(1, corner_portrait);
             }

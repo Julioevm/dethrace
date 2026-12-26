@@ -82,12 +82,41 @@ static int cockpit_span(int x, int start, int end, int extra) {
     return (x - start) * extra / (end - start);
 }
 
-void DisplayCockpit(unsigned char* scene, int width, int height, int pitch,
-    const unsigned char* cockpit, int w, int h, int stride) {
+static unsigned char InsetSample(const tDisplayInset* inset, int x, int y) {
+    int u = (2 * x + 1) * inset->width / (2 * inset->w);
+    int v = (2 * y + 1) * inset->height / (2 * inset->h);
+    return inset->pixels[v * inset->pitch + u];
+}
+
+void DisplaySampleInset(const tDisplayInset* inset, unsigned char* ui, int w, int h, int stride) {
+    for (int y = 0; y < inset->h; ++y) {
+        if (inset->y + y < 0 || inset->y + y >= h) {
+            continue;
+        }
+        for (int x = 0; x < inset->w; ++x) {
+            if (inset->x + x >= 0 && inset->x + x < w) {
+                ui[(inset->y + y) * stride + inset->x + x] = InsetSample(inset, x, y);
+            }
+        }
+    }
+}
+
+void DisplayOverlay(unsigned char* scene, int width, int height, int pitch,
+    const unsigned char* ui, int w, int h, int stride, int map, const tDisplayInset* inset) {
     int roof[641], dash[641], transition[641];
     int extra = width - height * w / h;
     if (w > 640) {
         return;
+    }
+    if (map) {
+        // Fit the opaque map without stretching it on widescreen displays.
+        memset(scene, 0, pitch * height);
+        int scaled_w = extra > 0 ? height * w / h : width;
+        int scaled_h = extra > 0 ? height : width * h / w;
+        scene += (height - scaled_h) / 2 * pitch + (width - scaled_w) / 2;
+        width = scaled_w;
+        height = scaled_h;
+        extra = 0;
     }
     for (int x = 0; x <= w; ++x) {
         int base = x * height / h;
@@ -113,15 +142,35 @@ void DisplayCockpit(unsigned char* scene, int width, int height, int pitch,
             }
             edges = transition;
         }
+        // Project across the whole inset so fractional scaling doesn't repeat
+        // or skip columns at every classic pixel boundary. Clip impact motion.
+        int left = 0, right = 0, top = 0, bottom = 0;
+        if (inset && y >= inset->y && y < inset->y + inset->h
+            && inset->x < w && inset->x + inset->w > 0) {
+            left = inset->x < 0 ? inset->x * height / h : edges[inset->x];
+            int end_x = inset->x + inset->w;
+            right = end_x > w ? width + (end_x - w) * height / h : edges[end_x];
+            top = inset->y * height / h;
+            bottom = (inset->y + inset->h) * height / h;
+        }
         for (int x = 0; x < w; ++x) {
-            // Zero is transparent in the original cockpit strip images.
-            if (cockpit[x]) {
+            // Keep markers and instruments drawn over the sampled camera view.
+            if (inset && right > left && bottom > top && x >= inset->x && x < inset->x + inset->w
+                && ui[x] == InsetSample(inset, x - inset->x, y - inset->y)) {
                 for (int row = y0; row < y1; ++row) {
-                    memset(scene + row * pitch + edges[x], cockpit[x], edges[x + 1] - edges[x]);
+                    int v = (row - top) * inset->height / (bottom - top);
+                    const unsigned char* src = inset->pixels + v * inset->pitch;
+                    for (int col = edges[x]; col < edges[x + 1]; ++col) {
+                        scene[row * pitch + col] = src[(col - left) * inset->width / (right - left)];
+                    }
+                }
+            } else if (map || ui[x]) {
+                for (int row = y0; row < y1; ++row) {
+                    memset(scene + row * pitch + edges[x], ui[x], edges[x + 1] - edges[x]);
                 }
             }
         }
-        cockpit += stride;
+        ui += stride;
     }
 }
 

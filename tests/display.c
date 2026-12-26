@@ -58,7 +58,7 @@ static void cockpit(int width, int height) {
     memset(overlay, 11, 64);
     memset(overlay + 576, 12, 64);
     memset(overlay + 479 * 644 + 288, 13, 64);
-    DisplayCockpit(pixels, width, height, pitch, overlay, 640, 480, 644);
+    DisplayOverlay(pixels, width, height, pitch, overlay, 640, 480, 644, 0, NULL);
     // The corner artwork and central gauges scale with height.
     assert(pixels[corner - 1] == 11 && pixels[corner] == 42);
     assert(pixels[width - corner] == 12 && pixels[width - 1] == 12);
@@ -68,11 +68,46 @@ static void cockpit(int width, int height) {
 
     // Every row, including the windshield transition, covers exactly the scene.
     memset(overlay, 99, sizeof(overlay));
-    DisplayCockpit(pixels, width, height, pitch, overlay, 640, 480, 644);
+    DisplayOverlay(pixels, width, height, pitch, overlay, 640, 480, 644, 0, NULL);
     for (int y = 0; y < height; ++y) {
         assert(!memchr(pixels + y * pitch, 42, width));
         assert(pixels[y * pitch + width] == 42);
     }
+}
+
+static void insets(void) {
+    static unsigned char pixels[1920 * 960], ui[644 * 480];
+    unsigned char live[] = { 0, 1, 2, 3, 99, 4, 5, 6, 7, 99 };
+    tDisplayInset inset = { 560, 20, 2, 1, 4, 2, 5, live };
+    DisplaySampleInset(&inset, ui, 640, 480, 644);
+    assert(ui[20 * 644 + 560] == 5 && ui[20 * 644 + 561] == 7);
+
+    // Mirror follows the right-hand roof artwork. Index zero is opaque inside it.
+    memset(pixels, 42, sizeof(pixels));
+    DisplayOverlay(pixels, 1920, 960, 1920, ui, 640, 480, 644, 0, &inset);
+    unsigned char* mirror = pixels + 40 * 1920 + 1760;
+    assert(mirror[-1] == 42 && mirror[4] == 42);
+    assert(!memcmp(mirror, live, 4) && !memcmp(mirror + 1920, live + 5, 4));
+
+    // The map stays centred. A marker drawn after sampling covers the live pixels.
+    ui[20 * 644 + 561] = 88;
+    DisplayOverlay(pixels, 1920, 960, 1920, ui, 640, 480, 644, 1, &inset);
+    unsigned char* map = pixels + 40 * 1920 + 1440;
+    assert(map[0] == 0 && map[1] == 1 && map[1920] == 4 && map[1921] == 5);
+    assert(map[2] == 88 && map[1923] == 88 && pixels[0] == 0);
+
+    // At 1.5x scale the first classic column spans two output pixels.
+    unsigned char fractional[] = { 1, 2, 3, 4, 5, 6, 99, 99 };
+    inset = (tDisplayInset){ 1, 0, 4, 1, 8, 1, 8, fractional };
+    DisplaySampleInset(&inset, ui, 640, 480, 644);
+    DisplayOverlay(pixels, 960, 720, 960, ui, 640, 480, 644, 1, &inset);
+    assert(pixels[1] == 1 && pixels[2] == 2 && pixels[3] == 3 && pixels[4] == 5);
+
+    inset = (tDisplayInset){ 560, 20, 2, 1, 4, 2, 5, live };
+    // Impact movement can shift part of the mirror outside the classic buffer.
+    inset.x = -1;
+    DisplaySampleInset(&inset, ui, 640, 480, 644);
+    assert(ui[20 * 644] == 7 && ui[20 * 644 - 1] == 0);
 }
 
 static void draw_distance(void) {
@@ -96,6 +131,7 @@ static void draw_distance(void) {
 }
 
 int main(void) {
+    insets();
     draw_distance();
     tDisplayOptions options = { 0 };
     DisplayResolution(&options, "Desktop");

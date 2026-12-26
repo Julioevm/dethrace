@@ -520,6 +520,8 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
     } else if (MATCH("General", "DemoTimeout")) {
         i = atoi(value);
         harness_game_config.demo_timeout = i * 1000;
+    } else if (MATCH("Display", "InsetResolution")) {
+        harness_game_config.display.match_insets = strcasecmp(value, "MatchRace") == 0;
     } else if (MATCH("Display", "Resolution")) {
         DisplayResolution(&harness_game_config.display, value);
     } else if (MATCH("Display", "Monitor")) {

@@ -18,7 +18,7 @@ Choose **Carmageddon** or **Splat Pack** on the Play tab. The launcher checks co
 
 **Save** updates changed settings in the preferences file. **Play game** saves and starts Dethrace. You can still start the game directly. On Linux, both programs respect `XDG_DATA_HOME`.
 
-- **Play** opens with the preset matching your saved settings. **Modern** enables modern handling, suspension damping, collision response, the modern chase camera and HUD, desktop resolution, 4× draw distance, mipmapping, dynamic shadows and controller vibration. **Classic** restores the classic values for these features. Both presets preserve controller mappings and other personal preferences. The launcher shows **Custom** when the preset settings differ from both presets.
+- **Play** opens with the preset matching your saved settings. **Modern** enables modern handling, suspension damping, collision response, the modern chase camera and HUD, desktop resolution, matching mirror and map window detail, 4× draw distance, mipmapping, dynamic shadows and controller vibration. **Classic** restores the classic values for these features. Both presets preserve controller mappings and other personal preferences. The launcher shows **Custom** when the preset settings differ from both presets.
 - **Test Drive** launches [asset-free maps](../README.md#test-drive) using the Handling tab settings. The launcher remembers `Map` (derby, eight or oval), `Opponents` (0–7), `Pace` (Slow, Normal or Fast) and `FrameCap` (30, 60 or 120) in `[TestDrive]`. These options are independent of normal races.
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
@@ -76,6 +76,7 @@ SelfCentringSpeed = 1.0
 Monitor = 1
 Resolution = Classic
 DrawDistance = Classic
+InsetResolution = Classic
 TextureFiltering = Classic
 VehicleShadows = Classic
 Lighting = Classic
@@ -137,6 +138,7 @@ AdapterName = ""
 | --- | --- | --- |
 | `Monitor` | `1` | Choose a display by SDL order, starting at 1. Unavailable numbers fall back to the first display. Window placement depends on the desktop environment. |
 | `Resolution` | `Classic` | Choose Desktop to match SDL display bounds, or a size such as 1920x1080 or 3440x1440. |
+| `InsetResolution` | `Classic` | **Mirror & map window → Match race** (`MatchRace`) renders both live views at the pixel density of the selected software race resolution. Choose Desktop or a larger custom resolution to see the extra detail. Modern enables this setting. |
 | `DrawDistance` | `Classic` | Choose `2x`, `4x` or `8x` to multiply the main race camera's original range. |
 | `TextureFiltering` | `Classic` | `Mipmapped` reduces distant shimmer. `Bilinear` also smooths nearby track textures in the software renderer. |
 | `VehicleShadows` | `Classic` | Choose `Dynamic` for vehicle silhouettes or `High` for finer detail and smoother edges. |
