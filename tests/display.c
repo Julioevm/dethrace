@@ -47,6 +47,34 @@ static void hud(int width, int height) {
     }
 }
 
+static void cockpit(int width, int height) {
+    static unsigned char pixels[3444 * 1440], overlay[644 * 480];
+    int pitch = width + 4;
+    int corner = 64 * height / 480;
+    int half = 32 * height / 480;
+    int centre = width / 2;
+    memset(pixels, 42, sizeof(pixels));
+    memset(overlay, 0, sizeof(overlay));
+    memset(overlay, 11, 64);
+    memset(overlay + 576, 12, 64);
+    memset(overlay + 479 * 644 + 288, 13, 64);
+    DisplayCockpit(pixels, width, height, pitch, overlay, 640, 480, 644);
+    // The corner artwork and central gauges scale with height.
+    assert(pixels[corner - 1] == 11 && pixels[corner] == 42);
+    assert(pixels[width - corner] == 12 && pixels[width - 1] == 12);
+    unsigned char* bottom = pixels + (height - 1) * pitch;
+    assert(bottom[centre - half] == 13 && bottom[centre + half] == 42);
+    assert(pixels[height / 2 * pitch + centre] == 42);
+
+    // Every row, including the windshield transition, covers exactly the scene.
+    memset(overlay, 99, sizeof(overlay));
+    DisplayCockpit(pixels, width, height, pitch, overlay, 640, 480, 644);
+    for (int y = 0; y < height; ++y) {
+        assert(!memchr(pixels + y * pitch, 42, width));
+        assert(pixels[y * pitch + width] == 42);
+    }
+}
+
 static void draw_distance(void) {
     float classic = DisplayDrawScale(eDrawClassic, 0, 0);
     assert(classic == 1.f);
@@ -80,6 +108,9 @@ int main(void) {
     timing(60);
     timing(120);
     timing(144);
+    cockpit(640, 480);
+    cockpit(1920, 1080);
+    cockpit(3440, 1440);
     hud(1024, 768);
     hud(1920, 1080);
     hud(3440, 1440);

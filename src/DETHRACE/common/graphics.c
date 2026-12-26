@@ -1984,15 +1984,15 @@ int ConditionallyFillWithSky(br_pixelmap* pPixelmap) {
     }
 }
 
-// Keep legacy coordinates for menus and instruments. Only the external
-// software scene uses these larger colour and depth buffers.
+// Keep legacy coordinates for menus and instruments. The race
+// scene uses these larger colour and depth buffers.
 static br_pixelmap* race_scene;
 static br_pixelmap* race_depth;
 static tU8 hud_snapshot[640 * 480];
 
 static int UseRaceScene(void) {
     tDisplayOptions* options = &harness_game_config.display;
-    if (!options->scene_enabled || gProgram_state.cockpit_on || gMap_mode || gRender_indent
+    if (!options->scene_enabled || gMap_mode || gRender_indent
         || gBack_screen->type != BR_PMT_INDEX_8 || gBack_screen->width > 640 || gBack_screen->height > 480) {
         return 0;
     }
@@ -2083,6 +2083,8 @@ void RenderAFrame(int pDepth_mask_on) {
     br_scalar original_aspect = camera->aspect;
     br_scalar original_yon = camera->yon_z;
     int use_scene = UseRaceScene();
+    void* scene_pixels = NULL;
+    int scene_height = 0;
     int modern_hud = ModernRaceHud();
     int corner_portrait;
     tRaceHud hud = { 0 };
@@ -2129,6 +2131,9 @@ void RenderAFrame(int pDepth_mask_on) {
         || the_time - gProgram_state.pratcam_move_start <= 400);
     old_pixels = gRender_screen->pixels;
     cockpit_on = gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0 && !gMap_mode;
+    if (gProgram_state.cockpit_on && !cockpit_on) {
+        use_scene = 0;
+    }
     gMirror_on__graphics = gProgram_state.mirror_on && cockpit_on && gProgram_state.which_view == eView_forward;
     if (gMap_mode) {
         real_origin_x = gBack_screen->origin_x;
@@ -2212,6 +2217,26 @@ void RenderAFrame(int pDepth_mask_on) {
     CalculateConcussion(the_time);
     // Keep track-specific camera settings intact outside the main render pass.
     camera->yon_z = original_yon * RaceDrawScale();
+    if (use_scene && cockpit_on) {
+        // Preserve the vertical framing of each car's windshield, including
+        // side views and impact movement. The depth pass starts at row zero.
+        int top = original_screen->base_y + y_shift;
+        scene_height = race_scene->height;
+        scene_pixels = race_scene->pixels;
+        int first = top * scene_height / gBack_screen->height;
+        int end = (top + original_screen->height) * scene_height / gBack_screen->height;
+        if (first < 0 || end > scene_height || end <= first) {
+            use_scene = 0;
+        } else {
+            tU8* pixels = scene_pixels;
+            int pitch = race_scene->row_bytes;
+            memset(pixels, 0, first * pitch);
+            memset(pixels + end * pitch, 0, (scene_height - end) * pitch);
+            race_scene->pixels = pixels + first * pitch;
+            race_scene->height = race_depth->height = end - first;
+            race_scene->origin_y = race_scene->height / 2;
+        }
+    }
     if (use_scene) {
         gRender_screen = race_scene;
         gDepth_buffer = race_depth;
@@ -2318,7 +2343,14 @@ void RenderAFrame(int pDepth_mask_on) {
         camera->aspect = original_aspect;
         gRender_screen = original_screen;
         gDepth_buffer = original_depth;
-        RaceHud(0, corner_portrait);
+        if (cockpit_on) {
+            race_scene->pixels = scene_pixels;
+            race_scene->height = race_depth->height = scene_height;
+            race_scene->origin_y = scene_height / 2;
+            BrPixelmapFill(gBack_screen, 0);
+        } else {
+            RaceHud(0, corner_portrait);
+        }
     }
     gCamera->t.t.mat = old_camera_matrix;
 #ifdef DETHRACE_3DFX_PATCH
@@ -2544,10 +2576,18 @@ void RenderAFrame(int pDepth_mask_on) {
     if (!gPalette_fade_time || GetRaceTime() > gPalette_fade_time + 500) {
         if (modern_hud) {
             GetRaceHud(&hud, cockpit_on);
+            if (use_scene && cockpit_on) {
+                hud.view = eHudNativeCockpit;
+            }
             gHarness_platform.SetRaceHud(&hud);
         }
         if (use_scene) {
-            RaceHud(1, corner_portrait);
+            if (cockpit_on) {
+                DisplayCockpit(race_scene->pixels, race_scene->width, race_scene->height, race_scene->row_bytes,
+                    gBack_screen->pixels, gBack_screen->width, gBack_screen->height, gBack_screen->row_bytes);
+            } else {
+                RaceHud(1, corner_portrait);
+            }
             gHarness_platform.Swap(race_scene);
         } else {
             PDScreenBufferSwap(0);

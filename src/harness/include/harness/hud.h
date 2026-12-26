@@ -17,6 +17,7 @@ typedef enum {
     eHudChase,
     eHudCockpit,
     eHudMap,
+    eHudNativeCockpit,
 } tHudView;
 
 typedef struct {

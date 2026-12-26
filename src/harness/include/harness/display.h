@@ -46,6 +46,10 @@ void DisplayResolution(tDisplayOptions* options, const char* value);
 void DisplaySize(tDisplayOptions* options, int desktop_width, int desktop_height);
 double FrameWait(double* deadline, double now, double fps);
 
+// Scale a transparent cockpit overlay from the classic buffer (up to 640 pixels wide).
+void DisplayCockpit(unsigned char* scene, int width, int height, int pitch,
+    const unsigned char* cockpit, int w, int h, int stride);
+
 // Sample the centre of the race view for legacy HUD drawing. Composite
 // only pixels changed by the HUD back onto the full-resolution image.
 // The optional upper-left region uses the scene origin at the same scale.

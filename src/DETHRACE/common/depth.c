@@ -47,6 +47,7 @@ tU32 gLast_depth_change;
 
 // GLOBAL: CARM95 0x00537934
 br_scalar gOld_yon;
+static br_scalar old_sky_aspect;
 
 // GLOBAL: CARM95 0x00550a68
 br_pixelmap* gWater_shade_table;
@@ -645,7 +646,9 @@ void DoHorizon(br_pixelmap* pRender_buffer, br_pixelmap* pDepth_buffer, br_actor
             actor = gRearview_sky_actor;
         } else {
             actor = gForward_sky_actor;
-            if (ACTOR_CAMERA(gCamera)->field_of_view != gOld_fov || ACTOR_CAMERA(gCamera)->yon_z != gOld_yon) {
+            if (ACTOR_CAMERA(gCamera)->field_of_view != gOld_fov || ACTOR_CAMERA(gCamera)->yon_z != gOld_yon
+                || ACTOR_CAMERA(gCamera)->aspect != old_sky_aspect) {
+                old_sky_aspect = ACTOR_CAMERA(gCamera)->aspect;
                 gOld_fov = ACTOR_CAMERA(gCamera)->field_of_view;
                 gOld_yon = ACTOR_CAMERA(gCamera)->yon_z;
                 MungeSkyModel(gCamera, gForward_sky_model);

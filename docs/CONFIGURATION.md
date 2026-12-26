@@ -23,7 +23,7 @@ Choose **Carmageddon** or **Splat Pack** on the Play tab. The launcher checks co
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
 - **Camera** selects the chase preset and adjusts follow behavior.
-- **Display** sets the window mode, monitor, external race resolution, frame limit, draw distance, texture filtering, vehicle shadows, lighting and vertical sync.
+- **Display** sets the window mode, monitor, race resolution, frame limit, draw distance, texture filtering, vehicle shadows, lighting and vertical sync.
 - **Extras** groups legacy graphics, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
 
 ## Example dethrace.ini file
@@ -159,13 +159,13 @@ In the launcher, select **Display → Vehicle shadows → Dynamic** or **Dynamic
 
 Select **Display → Lighting → Dynamic** or **Dynamic (high)** after choosing a Play preset. Both presets reset lighting to Classic. Headlights brighten surfaces ahead of the car, braking casts red light behind it, and explosion smoke produces a fading orange flash. Lighting works independently of shadows in the main software race view. It uses the race palette and visible surface depth, so light can spill through thin walls. Replays omit brake lighting because they lack brake pressure data. The map, mirror, Test Drive and OpenGL/3dfx retain their original rendering.
 
-The experimental resolution override renders the external software view at the chosen dimensions and widens the horizontal view while preserving vertical framing. HUD graphics stay centred at their original proportions. Menus, cockpit, map, reduced-size views and 3dfx keep their original render sizes. The **High resolution** option in Extras still controls the classic graphics mode.
+The resolution override renders both chase and cockpit views at the selected software resolution. Wide screens show more of the road horizontally while preserving vertical framing. The cockpit scales the original dashboard artwork and rear-view mirror to fit, keeping the wheel and gauges proportional on wide screens. Menus, map, reduced-size views and 3dfx keep their original render sizes. The **High resolution** option in Extras still controls the classic graphics mode.
 
 Supported custom sizes are landscape, 640×480 through 5120×2160, with width divisible by four. Unsupported sizes fall back to Classic. Higher resolutions add CPU and memory cost. Try 1280x720 first if performance drops.
 
 ## HUD and accessibility
 
-Open the launcher's **HUD** tab to select Classic or Modern. Modern adds a high-contrast race timer, lap and checkpoint panel, and digital driving instruments. Race messages use the game's existing localized text and artwork. In cockpit view, the camera image and its working gauges sit below the status and message area. The existing map key opens the race map with the same timer and separately sized map view.
+Open the launcher's **HUD** tab to select Classic or Modern. Modern adds a high-contrast race timer, lap and checkpoint panel, and digital driving instruments. Race messages use the game's existing localized text and artwork. At Desktop or a custom resolution, the cockpit fills the race view and the status panel and messages sit between the portrait and mirror. Classic resolution reserves a separate area above the cockpit. The existing map key opens the race map with the same timer and separately sized map view.
 
 | HUD key | Default | Effect |
 | --- | --- | --- |

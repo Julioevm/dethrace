@@ -43,6 +43,15 @@ static void check_layout(int w, int h, int zoom, int inset) {
     assert(!overlap(cockpit.messages, cockpit.scene));
     assert(fabsf(cockpit.scene.w / cockpit.scene.h - 4.f / 3.f) < 0.001f);
 
+    tHudLayout native = HudLayout(w, h, w, h, eHudNativeCockpit, &options);
+    inside(native.scene, output);
+    assert(fabsf(native.scene.w - w) < .01f && fabsf(native.scene.h - h) < .01f);
+    inside(native.status, safe);
+    inside(native.messages, safe);
+    assert(!overlap(native.status, native.messages));
+    assert(native.status.x >= h * .25f);
+    assert(native.status.x + native.status.w <= w - h * .38f);
+
     inside(map.scene, safe);
     inside(map.status, safe);
     assert(!overlap(map.status, map.scene));

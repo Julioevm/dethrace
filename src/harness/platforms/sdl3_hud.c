@@ -121,7 +121,7 @@ static void draw_status(SDL_Renderer* renderer, const tRaceHud* frame, const tHu
             snprintf(value, sizeof(value), "CARS %d/%d", frame->cars_out, frame->cars_total);
         }
         draw_text(renderer, box.x + 12.f * scale, box.y + 49.f * scale, 1.25f * scale, value, true);
-        if (frame->view == eHudCockpit) {
+        if (frame->view == eHudCockpit || frame->view == eHudNativeCockpit) {
             snprintf(value, sizeof(value), "ARM %d  PWR %d  OFF %d",
                 frame->power_up_levels[0], frame->power_up_levels[1], frame->power_up_levels[2]);
             draw_text(renderer, box.x + 328.f * scale, box.y + 49.f * scale, 1.25f * scale, value, true);

@@ -20,7 +20,8 @@ Keep the original experience available. Each enhancement should have a launcher 
 - [x] Expose borderless fullscreen, display selection, VSync and frame limits. Use fractional frame deadlines with SDL 3.
 - [ ] Compare frame times and input latency on real 60, 120 and 144 Hz displays.
 - [x] Support desktop and widescreen resolutions for the external software view. Verify 4:3, 16:9 and 21:9 projection with a test cube.
-- [ ] Playtest wheels, HUD, menu transitions and monitor switching. Explore native cockpit and 3dfx rendering separately.
+- [x] Render the software cockpit at the selected race resolution with a full-width windshield and scaled dashboard.
+- [ ] Playtest wheels, cockpit layouts across cars, HUD, menu transitions and monitor switching. Explore native 3dfx rendering separately.
 
 ## SDL 3 migration · Implemented, awaiting playtesting
 

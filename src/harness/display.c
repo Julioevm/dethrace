@@ -70,6 +70,61 @@ double FrameWait(double* deadline, double now, double fps) {
     return wait > 0. ? wait : 0.;
 }
 
+// Expand the spaces between the corner artwork and the instruments.
+// Above the dash, leave room for the portrait and rear-view mirror.
+static int cockpit_span(int x, int start, int end, int extra) {
+    if (x <= start) {
+        return 0;
+    }
+    if (x >= end) {
+        return extra;
+    }
+    return (x - start) * extra / (end - start);
+}
+
+void DisplayCockpit(unsigned char* scene, int width, int height, int pitch,
+    const unsigned char* cockpit, int w, int h, int stride) {
+    int roof[641], dash[641], transition[641];
+    int extra = width - height * w / h;
+    if (w > 640) {
+        return;
+    }
+    for (int x = 0; x <= w; ++x) {
+        int base = x * height / h;
+        if (extra <= 0) {
+            roof[x] = dash[x] = x * width / w;
+        } else {
+            roof[x] = base + cockpit_span(x, w / 5, w * 2 / 5, extra / 2)
+                + cockpit_span(x, w * 3 / 5, w * 7 / 10, extra - extra / 2);
+            dash[x] = base + cockpit_span(x, 0, w / 5, extra / 2)
+                + cockpit_span(x, w * 13 / 20, w * 17 / 20, extra - extra / 2);
+        }
+    }
+    for (int y = 0; y < h; ++y) {
+        int y0 = y * height / h;
+        int y1 = (y + 1) * height / h;
+        // Blend the two projections across the glass so pillars stay continuous.
+        int start = h * 27 / 100;
+        int end = h * 72 / 100;
+        int* edges = y <= start ? roof : dash;
+        if (extra > 0 && y > start && y < end) {
+            for (int x = 0; x <= w; ++x) {
+                transition[x] = (roof[x] * (end - y) + dash[x] * (y - start)) / (end - start);
+            }
+            edges = transition;
+        }
+        for (int x = 0; x < w; ++x) {
+            // Zero is transparent in the original cockpit strip images.
+            if (cockpit[x]) {
+                for (int row = y0; row < y1; ++row) {
+                    memset(scene + row * pitch + edges[x], cockpit[x], edges[x + 1] - edges[x]);
+                }
+            }
+        }
+        cockpit += stride;
+    }
+}
+
 void DisplayHud(unsigned char* scene, int width, int height, int pitch,
     unsigned char* hud, int w, int h, int stride, unsigned char* snapshot, int composite, int corner_width, int corner_height) {
     int scaled_w = height * w / h;

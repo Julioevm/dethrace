@@ -43,7 +43,7 @@ tHudLayout HudLayout(int width, int height, int scene_width, int scene_height,
     output.h = (float)height;
     output.x = output.y = 0;
     layout.scene = fit_scene(output, scene_width, scene_height, 1.f);
-    safe = view == eHudChase ? layout.scene : output;
+    safe = view == eHudChase || view == eHudNativeCockpit ? layout.scene : output;
     inset = options->safe_area / 100.f;
     safe.x += safe.w * inset;
     safe.y += safe.h * inset;
@@ -52,7 +52,17 @@ tHudLayout HudLayout(int width, int height, int scene_width, int scene_height,
 
     percent = options->scale ? options->scale : HUD_DEFAULT_SCALE;
     layout.message_scale = minimum(output.w / 640.f, output.h / 480.f) * percent / 100.f;
-    // Keep the chase-view status panel between the original corner graphics.
+    if (view == eHudNativeCockpit) {
+        // The portrait and mirror scale with scene height, even on ultrawide.
+        float artwork = minimum(layout.scene.w, layout.scene.h * 4.f / 3.f);
+        float left = layout.scene.x + artwork * .22f;
+        float right = layout.scene.x + layout.scene.w - artwork * .30f;
+        right = minimum(right, safe.x + safe.w);
+        if (left > safe.x) {
+            safe.x = left;
+        }
+        safe.w = right - safe.x;
+    }
     status_width = safe.w * (view == eHudChase ? .62f : 1.f);
     scale = minimum(output.h / 720.f * percent / 100.f, status_width / 560.f);
     scale = minimum(scale, safe.h / 240.f);
@@ -72,7 +82,7 @@ tHudLayout HudLayout(int width, int height, int scene_width, int scene_height,
         layout.instruments.y = safe.y + safe.h - 84.f * scale;
         layout.instruments.w = 232.f * scale;
         layout.instruments.h = 84.f * scale;
-    } else {
+    } else if (view != eHudNativeCockpit) {
         float header = (view == eHudCockpit ? 172.f : 72.f) * scale;
         float zoom = view == eHudMap ? minimum(1.f, .8f * percent / 100.f) : 1.f;
         safe.y += header;
