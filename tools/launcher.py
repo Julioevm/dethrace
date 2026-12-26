@@ -60,6 +60,7 @@ PRESETS = {
     ("Display", "VehicleShadows"): ("Classic", "Dynamic"),
     ("Display", "Lighting"): ("Classic", "Classic"),
     ("Display", "DrawDistance"): ("Classic", "4x"),
+    ("Display", "TextureFiltering"): ("Classic", "Classic"),
     ("HUD", "Style"): ("Classic", "Modern"),
     ("Controller", "ImpactVibration"): ("0", "75"),
     ("Controller", "TerrainVibration"): ("0", "30"),
@@ -394,6 +395,7 @@ class Launcher:
             ("General", "Windowed"): {"0": "Borderless fullscreen", "1": "Windowed"},
             ("Display", "VehicleShadows"): {"Classic": "Classic", "Dynamic": "Dynamic", "High": "Dynamic (high)"},
             ("Display", "Lighting"): {"Classic": "Classic", "Dynamic": "Dynamic", "High": "Dynamic (high)"},
+            ("Display", "TextureFiltering"): {"Classic": "Classic", "Mipmapped": "Mipmapped"},
             ("Display", "DrawDistance"): {value: value for value in ("Classic", "2x", "4x", "8x")},
             ("General", "FPSLimit"): {"0": "Unlimited", **{str(n): f"{n} fps" for n in (30, 60, 75, 90, 120, 144, 165, 240)}},
         }
@@ -405,6 +407,7 @@ class Launcher:
               "2560x1440", "3440x1440", "3840x2160")),
             ("Frame limit", "General", "FPSLimit", "60", None),
             ("Draw distance", "Display", "DrawDistance", "Classic", None),
+            ("Texture filtering", "Display", "TextureFiltering", "Classic", None),
             ("Vehicle shadows", "Display", "VehicleShadows", "Classic", None),
             ("Lighting", "Display", "Lighting", "Classic", None),
         ]):
@@ -418,11 +421,11 @@ class Launcher:
             ttk.Combobox(display, state="readonly", textvariable=self.field(section, key, default, options),
                          values=values, width=21).grid(row=i, column=1, sticky="e", pady=3)
         ttk.Checkbutton(display, text="Vertical sync", variable=self.field("Display", "VSync", "1")).grid(
-            row=7, column=0, sticky="w", pady=6)
+            row=8, column=0, sticky="w", pady=6)
         ttk.Label(display, foreground=SOFT, wraplength=430,
-                  text="Race resolution applies to the external software view. Longer draw distances, "
-                       "dynamic shadows and lighting require software rendering.").grid(
-            row=8, column=0, columnspan=2, sticky="w", pady=6)
+                  text="Mipmapping reduces shimmer on distant track textures. It requires software "
+                       "rendering, as do longer draw distances, dynamic shadows and lighting.").grid(
+            row=9, column=0, columnspan=2, sticky="w", pady=6)
         self.hud_settings = (("Scale", "HUD scale (%)", "100", 75, 150),
                              ("SafeArea", "Safe-area margin (%)", "3", 0, 15))
         saved_style = self.prefs.values.get(("HUD", "Style"), "Classic")

@@ -15,9 +15,11 @@
 #include "globvrbm.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "harness/config.h"
 #include "harness/trace.h"
 #include "input.h"
 #include "loading.h"
+#include "mipmap.h"
 #include "opponent.h"
 #include "pd/sys.h"
 #include "pedestrn.h"
@@ -2586,6 +2588,15 @@ void FreeExceptions(void) {
 
 #endif
 
+static int AnimatedTrackMaterial(br_material* mat) {
+    for (int i = 0; i < gFunkotronics_array_size; ++i) {
+        if (gFunkotronics_array[i].owner != NO_OWNER && gFunkotronics_array[i].material == mat) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 // IDA: void __usercall LoadTrack(char *pFile_name@<EAX>, tTrack_spec *pTrack_spec@<EDX>, tRace_info *pRace_info@<EBX>)
 // FUNCTION: CARM95 0x0043a136
 void LoadTrack(char* pFile_name, tTrack_spec* pTrack_spec, tRace_info* pRace_info) {
@@ -3163,6 +3174,9 @@ void LoadTrack(char* pFile_name, tTrack_spec* pTrack_spec, tRace_info* pRace_inf
 #ifdef DETHRACE_3DFX_PATCH
     FreeExceptions();
 #endif
+    if (harness_game_config.display.mipmapping && !harness_game_config.opengl_3dfx_mode && gOrig_render_palette) {
+        PrepareTrackMipmaps(pTrack_spec->the_actor, gOrig_render_palette->pixels, AnimatedTrackMaterial);
+    }
 }
 
 // IDA: br_uint_32 __cdecl RemoveBounds(br_actor *pActor, void *pArg)
@@ -3194,6 +3208,7 @@ void FreeTrack(tTrack_spec* pTrack_spec) {
         BrActorFree(gAdditional_actors);
     }
     PossibleService();
+    FreeTrackMipmaps();
     DisposeTexturingMaterials();
     PossibleService();
     DisposeColumns(pTrack_spec);
@@ -3244,7 +3259,15 @@ void FreeTrack(tTrack_spec* pTrack_spec) {
 // FUNCTION: CARM95 0x0043cf8c
 void ProcessTrack(br_actor* pWorld, tTrack_spec* pTrack_spec, br_actor* pCamera, br_matrix34* pCamera_to_world_transform, int pRender_blends) {
 
+    int mipmapped = harness_game_config.display.mipmapping && !harness_game_config.opengl_3dfx_mode
+        && !pRender_blends && !gMap_mode && pCamera == gCamera && gRender_screen->type == BR_PMT_INDEX_8;
+    if (mipmapped) {
+        SelectTrackMipmaps(pCamera->type_data, pCamera_to_world_transform, gRender_screen->height);
+    }
     RenderTrack(pWorld, pTrack_spec, pCamera, pCamera_to_world_transform, pRender_blends);
+    if (mipmapped) {
+        RestoreTrackMipmaps();
+    }
     if (gAdditional_actors) {
         if (!pRender_blends) {
             BrZbSceneRenderAdd(gAdditional_actors);

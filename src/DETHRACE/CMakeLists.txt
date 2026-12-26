@@ -150,6 +150,8 @@ target_sources(dethrace PRIVATE
     common/graphics.h
     common/lighting.c
     common/lighting.h
+    common/mipmap.c
+    common/mipmap.h
     common/shadow.c
     common/shadow.h
     common/init.c

@@ -527,6 +527,8 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
         harness_game_config.display.monitor = i > 0 ? i - 1 : 0;
     } else if (MATCH("Display", "VSync")) {
         harness_game_config.display.vsync = value[0] != '0';
+    } else if (MATCH("Display", "TextureFiltering")) {
+        harness_game_config.display.mipmapping = strcasecmp(value, "Mipmapped") == 0;
     } else if (MATCH("Display", "DrawDistance")) {
         // Earlier launchers saved Extended (1.5x) and Far (2x).
         harness_game_config.display.draw_distance = strcasecmp(value, "8x") == 0 ? eDraw8x

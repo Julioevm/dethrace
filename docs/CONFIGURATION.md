@@ -23,7 +23,7 @@ Choose **Carmageddon** or **Splat Pack** on the Play tab. The launcher checks co
 - **Handling** selects Classic or Modern. Modern tuning values are retained when switching back to Classic.
 - **Controller** configures Modern single-player driving. Choose a stick for steering and triggers or buttons for other actions. A button used as a pedal gives full input. Use **Unbound** to disable an input or free it for another action. **Reset mapping** restores the defaults shown below.
 - **Camera** selects the chase preset and adjusts follow behavior.
-- **Display** sets the window mode, monitor, external race resolution, frame limit, draw distance, vehicle shadows, lighting and vertical sync.
+- **Display** sets the window mode, monitor, external race resolution, frame limit, draw distance, texture filtering, vehicle shadows, lighting and vertical sync.
 - **Extras** groups legacy graphics, physics, audio and timer options. To expose another boolean feature, implement its INI key in the game and add its section, key, label and default to `EXTRAS` in `tools/launcher.py`.
 
 ## Example dethrace.ini file
@@ -76,6 +76,7 @@ SelfCentringSpeed = 1.0
 Monitor = 1
 Resolution = Classic
 DrawDistance = Classic
+TextureFiltering = Classic
 VehicleShadows = Classic
 Lighting = Classic
 VSync = 1
@@ -136,6 +137,7 @@ AdapterName = ""
 | `Monitor` | `1` | Choose a display by SDL order, starting at 1. Unavailable numbers fall back to the first display. Window placement depends on the desktop environment. |
 | `Resolution` | `Classic` | Choose Desktop to match SDL display bounds, or a size such as 1920x1080 or 3440x1440. |
 | `DrawDistance` | `Classic` | Choose `2x`, `4x` or `8x` to multiply the main race camera's original range. |
+| `TextureFiltering` | `Classic` | Choose `Mipmapped` to reduce shimmer on distant track surfaces in the software renderer. |
 | `VehicleShadows` | `Classic` | Choose `Dynamic` for vehicle silhouettes or `High` for finer detail and smoother edges. |
 | `Lighting` | `Classic` | Choose `Dynamic` for the viewed car and explosion flashes or `High` to include up to three nearby active cars. |
 | `VSync` | `1` | Request synchronized presentation. Set to 0 to allow tearing and remove the refresh-rate cap. |
@@ -145,6 +147,10 @@ AdapterName = ""
 At 2×, 4× and 8× the software renderer draws track sections out to the increased clipping distance, overriding the separate in-game track detail cutoff. It keeps detailed vehicle models visible farther away and delays switching to a simpler model by another 10% as a car recedes. The map and mirror keep their original clipping distances. Test Drive and OpenGL/3dfx use their existing rendering.
 
 Try 8× on large open maps. Compare frame times with 4× on the same route and check distant surfaces for flicker. Track fog and darkness can still obscure distant scenery.
+
+Choose **Display → Texture filtering → Mipmapped** after selecting a Play preset. Both presets default to Classic filtering. Mipmapping works independently of draw distance. It builds smaller versions of opaque square track textures at load time, averaging colours in RGB and matching them to the race palette. Supported sizes are 32, 64, 128, 256 and 512 pixels per side.
+
+The main software race view selects one level per group of surfaces sharing a material within a model. Large groups close to the camera can retain full detail at their far ends. Animated and transparent textures, cars, sprites, the HUD, menus, mirror, map, Test Drive and OpenGL/3dfx keep their original sampling. This option does not add bilinear filtering.
 
 In the launcher, select **Display → Vehicle shadows → Dynamic** or **Dynamic (high)**. The in-game shadow setting controls which vehicles cast shadows. Both dynamic modes project the current car mesh along a fixed light direction onto visible track surfaces. Translucent shadows fade as the car rises. High uses a 192×192 shadow map per car with extra edge filtering. Dynamic uses 96×96. OpenGL/3dfx falls back to Classic.
 

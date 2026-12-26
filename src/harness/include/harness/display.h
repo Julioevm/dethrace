@@ -30,6 +30,7 @@ typedef struct {
     tVehicleShadows vehicle_shadows;
     tLightingQuality lighting;
     tDrawDistance draw_distance;
+    int mipmapping;
 } tDisplayOptions;
 
 float DisplayDrawScale(tDrawDistance distance, int map, int opengl);
