@@ -33,12 +33,20 @@ static void check_layout(int w, int h, int zoom, int inset) {
     inside(chase.status, safe);
     inside(chase.messages, safe);
     inside(chase.instruments, safe);
+    inside(chase.upgrades, safe);
     assert(!overlap(chase.status, chase.messages));
     assert(!overlap(chase.messages, chase.instruments));
+    assert(!overlap(chase.upgrades, chase.status));
+    assert(!overlap(chase.upgrades, chase.messages));
+    assert(!overlap(chase.upgrades, chase.instruments));
 
     inside(cockpit.scene, safe);
     inside(cockpit.status, safe);
     inside(cockpit.messages, safe);
+    inside(cockpit.upgrades, safe);
+    assert(!overlap(cockpit.upgrades, cockpit.status));
+    assert(!overlap(cockpit.upgrades, cockpit.messages));
+    assert(!overlap(cockpit.upgrades, cockpit.scene));
     assert(!overlap(cockpit.status, cockpit.scene));
     assert(!overlap(cockpit.messages, cockpit.scene));
     assert(fabsf(cockpit.scene.w / cockpit.scene.h - 4.f / 3.f) < 0.001f);
@@ -48,18 +56,22 @@ static void check_layout(int w, int h, int zoom, int inset) {
     assert(fabsf(native.scene.w - w) < .01f && fabsf(native.scene.h - h) < .01f);
     inside(native.status, safe);
     inside(native.messages, safe);
+    inside(native.upgrades, safe);
+    assert(!overlap(native.upgrades, native.status));
+    assert(!overlap(native.upgrades, native.messages));
     assert(!overlap(native.status, native.messages));
     assert(native.status.x >= h * .25f);
     assert(native.status.x + native.status.w <= w - h * .38f);
 
     inside(map.scene, safe);
     inside(map.status, safe);
+    assert(map.upgrades.w == 0 && map.instruments.w == 0);
     assert(!overlap(map.status, map.scene));
     assert(fabsf(map.scene.w / map.scene.h - 4.f / 3.f) < 0.001f);
 }
 
 int main(void) {
-    static const int sizes[][2] = { { 640, 400 }, { 1280, 720 }, { 1920, 1080 }, { 3840, 2160 }, { 3440, 1440 } };
+    static const int sizes[][2] = { { 640, 400 }, { 640, 480 }, { 1280, 720 }, { 1920, 1080 }, { 3840, 2160 }, { 3440, 1440 } };
     for (unsigned int i = 0; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
         check_layout(sizes[i][0], sizes[i][1], HUD_MIN_SCALE, 0);
         check_layout(sizes[i][0], sizes[i][1], HUD_DEFAULT_SCALE, HUD_DEFAULT_SAFE_AREA);

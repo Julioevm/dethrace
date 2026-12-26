@@ -29,6 +29,7 @@ typedef struct {
     tHudRect status;
     tHudRect messages;
     tHudRect instruments;
+    tHudRect upgrades;
     float scale;
     float message_scale;
 } tHudLayout;

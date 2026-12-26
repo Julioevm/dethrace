@@ -27,13 +27,26 @@ static void check_presentation(SDL_Renderer* renderer, int width, int height) {
     assert(presentation == SDL_LOGICAL_PRESENTATION_LETTERBOX);
 }
 
-static bool panel_visible(SDL_Renderer* renderer) {
-    SDL_Surface* surface = SDL_RenderReadPixels(renderer, NULL);
-    Uint8 r, g, b, a;
+static bool has_colour(SDL_Renderer* renderer, SDL_Rect region, Uint8 red, Uint8 green, Uint8 blue) {
+    SDL_Surface* surface = SDL_RenderReadPixels(renderer, &region);
+    bool found = false;
     assert(surface);
-    assert(SDL_ReadSurfacePixel(surface, 635, 22, &r, &g, &b, &a));
+    for (int y = 0; y < surface->h && !found; ++y) {
+        for (int x = 0; x < surface->w; ++x) {
+            Uint8 r, g, b, a;
+            assert(SDL_ReadSurfacePixel(surface, x, y, &r, &g, &b, &a));
+            if (r == red && g == green && b == blue) {
+                found = true;
+                break;
+            }
+        }
+    }
     SDL_DestroySurface(surface);
-    return r == 255 && g == 146 && b == 61;
+    return found;
+}
+
+static bool clock_visible(SDL_Renderer* renderer) {
+    return has_colour(renderer, (SDL_Rect){ 555, 22, 170, 64 }, 255, 213, 38);
 }
 
 static void push_key(SDL_WindowID window_id, Uint32 type, SDL_Scancode scancode, SDL_Keycode key, SDL_Keymod mod) {
@@ -220,19 +233,25 @@ int main(void) {
     check_presentation(renderer, 320, 200);
     platform.Swap(&scene);
     check_presentation(renderer, 1280, 720);
-    assert(!panel_visible(renderer));
+    assert(!clock_visible(renderer));
     tRaceHud hud = { 0 };
     hud.timer_ms = 27000;
+    hud.speed_mph = 123;
+    hud.rev_fraction = .5f;
     harness_game_config.hud.scale = HUD_DEFAULT_SCALE;
     harness_game_config.hud.safe_area = HUD_DEFAULT_SAFE_AREA;
     platform.SetRaceHud(&hud);
     platform.Swap(&scene);
     check_presentation(renderer, 1280, 720);
-    assert(panel_visible(renderer));
+    assert(clock_visible(renderer));
+    // Sample the inside of the dial, away from the hub and the redline.
+    assert(has_colour(renderer, (SDL_Rect){ 110, 571, 42, 37 }, 255, 43, 26));
+    assert(has_colour(renderer, (SDL_Rect){ 175, 631, 114, 48 }, 156, 255, 45));
+    assert(has_colour(renderer, (SDL_Rect){ 1133, 94, 108, 86 }, 57, 245, 139));
     platform.PaletteChanged(palette);
-    assert(panel_visible(renderer));
+    assert(clock_visible(renderer));
     platform.Swap(&scene);
-    assert(!panel_visible(renderer));
+    assert(!clock_visible(renderer));
     platform.Swap(&classic);
     check_presentation(renderer, 320, 200);
 

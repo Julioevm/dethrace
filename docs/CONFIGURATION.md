@@ -165,7 +165,9 @@ Supported custom sizes are landscape, 640×480 through 5120×2160, with width di
 
 ## HUD and accessibility
 
-Open the launcher's **HUD** tab to select Classic or Modern. Modern adds a high-contrast race timer, lap and checkpoint panel, and digital driving instruments. Race messages use the game's existing localized text and artwork. At Desktop or a custom resolution, the cockpit fills the race view and the status panel and messages sit between the portrait and mirror. Classic resolution reserves a separate area above the cockpit. The existing map key opens the race map with the same timer and separately sized map view.
+Open the launcher's **HUD** tab to select Classic or Modern. Modern puts a gold countdown clock between the race counters. In chase view, the tachometer, gear and speed sit at the bottom left. The bars on the right show armour (A), power (P) and offence (O). Each upgrade lights two more ticks.
+
+In cockpit view, the bars move below the clock. At Desktop or a custom resolution, the cockpit fills the race view and the counters and messages sit between the portrait and mirror. Classic resolution reserves a separate area above the cockpit. Race messages use the game's existing localized text and artwork. The map key opens the race map with the same timer and a separately sized map view.
 
 | HUD key | Default | Effect |
 | --- | --- | --- |

@@ -63,27 +63,42 @@ tHudLayout HudLayout(int width, int height, int scene_width, int scene_height,
         }
         safe.w = right - safe.x;
     }
-    status_width = safe.w * (view == eHudChase ? .62f : 1.f);
-    scale = minimum(output.h / 720.f * percent / 100.f, status_width / 560.f);
-    scale = minimum(scale, safe.h / 240.f);
+    // Keep the chase portrait clear even with no screen-edge inset.
+    status_width = view == eHudChase ? minimum(safe.w, layout.scene.w * .62f) : safe.w;
+    scale = minimum(output.h / 720.f * percent / 100.f, status_width / 720.f);
+    scale = minimum(scale, safe.h / 320.f);
     layout.scale = scale;
-    layout.status.w = 560.f * scale;
+    layout.status.w = 720.f * scale;
     layout.status.h = 64.f * scale;
     layout.status.x = safe.x + (safe.w - layout.status.w) / 2;
     layout.status.y = safe.y;
 
-    message_width = minimum(safe.w, 760.f * scale);
-    layout.messages.x = safe.x + (safe.w - message_width) / 2;
+    message_width = minimum(safe.w, 720.f * scale);
     layout.messages.y = safe.y + 72.f * scale;
-    layout.messages.w = message_width;
     layout.messages.h = 92.f * scale;
     if (view == eHudChase) {
         layout.instruments.x = safe.x;
-        layout.instruments.y = safe.y + safe.h - 84.f * scale;
-        layout.instruments.w = 232.f * scale;
-        layout.instruments.h = 84.f * scale;
-    } else if (view != eHudNativeCockpit) {
-        float header = (view == eHudCockpit ? 172.f : 72.f) * scale;
+        layout.instruments.y = safe.y + safe.h - 144.f * scale;
+        layout.instruments.w = 252.f * scale;
+        layout.instruments.h = 144.f * scale;
+        layout.upgrades.w = 108.f * scale;
+        layout.upgrades.h = 86.f * scale;
+        layout.upgrades.x = safe.x + safe.w - layout.upgrades.w;
+        layout.upgrades.y = layout.messages.y;
+        // Leave the same space on both sides so messages stay centred.
+        message_width = minimum(message_width, safe.w - 232.f * scale);
+    } else if (view != eHudMap) {
+        // A single row below the clock leaves the cockpit mirror unobstructed.
+        layout.upgrades.w = 332.f * scale;
+        layout.upgrades.h = 26.f * scale;
+        layout.upgrades.x = safe.x + (safe.w - layout.upgrades.w) / 2;
+        layout.upgrades.y = layout.status.y + 68.f * scale;
+        layout.messages.y += 30.f * scale;
+    }
+    layout.messages.x = safe.x + (safe.w - message_width) / 2;
+    layout.messages.w = message_width;
+    if (view == eHudMap || view == eHudCockpit) {
+        float header = (view == eHudCockpit ? 202.f : 72.f) * scale;
         float zoom = view == eHudMap ? minimum(1.f, .8f * percent / 100.f) : 1.f;
         safe.y += header;
         safe.h -= header;
