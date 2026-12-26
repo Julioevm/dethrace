@@ -39,6 +39,8 @@ typedef struct tHarness_gamepad {
 } tHarness_gamepad;
 
 void GamepadPoll(const tDriveBindings* bindings, int (*read_input)(tDriveInput), tHarness_gamepad* state);
+// -1 for left, 1 for right, 0 for a centred stick.
+int GamepadCockpitLook(const tHarness_gamepad* state, int previous);
 
 enum {
     kMenuUp = 1u << 0,

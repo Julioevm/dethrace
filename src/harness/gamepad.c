@@ -47,6 +47,21 @@ void GamepadPoll(const tDriveBindings* bindings, int (*read_input)(tDriveInput),
     state->look_back = read_input(inputs[kLookBack]) > 1024;
 }
 
+int GamepadCockpitLook(const tHarness_gamepad* state, int previous) {
+    // Engage at half travel and release at a quarter to avoid jitter.
+    int x = state->camera_x;
+    if (state->look_back) {
+        return 0;
+    }
+    if (x <= -16384 || (previous < 0 && x <= -8192)) {
+        return -1;
+    }
+    if (x >= 16384 || (previous > 0 && x >= 8192)) {
+        return 1;
+    }
+    return 0;
+}
+
 void GamepadMenuReset(tGamepadMenu* menu, unsigned int held) {
     memset(menu, 0, sizeof(*menu));
     menu->blocked = held;

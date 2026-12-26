@@ -612,11 +612,30 @@ static void UpdateRaceVibration(void) {
     gHarness_platform.UpdateGamepadRumble(impact, terrain, traction);
 }
 
-static int LookingBack(void) {
+static int UpdateCameraInput(int* stick_view) {
     tHarness_gamepad pad = { 0 };
     if (!gAction_replay_mode && !gCountdown && !gCamera_frozen && !gMap_mode && !gEntering_message
         && gCar_to_view == &gProgram_state.current_car && gHarness_platform.GetGamepadState) {
         gHarness_platform.GetGamepadState(&pad);
+    }
+    int side = gProgram_state.cockpit_on && !gTyping ? GamepadCockpitLook(&pad, *stick_view) : 0;
+    if (side != *stick_view) {
+        *stick_view = side;
+        tWhich_view target = side < 0 ? eView_left : side > 0 ? eView_right : eView_forward;
+        // The keyboard actions toggle and can queue a second turn. Only call
+        // them on edges, cancelling any stale turn on a quick release/reversal.
+        gProgram_state.pending_view = eView_undefined;
+        if (target == gProgram_state.which_view) {
+            gProgram_state.new_view = eView_undefined;
+        } else if (target != gProgram_state.new_view) {
+            if (side < 0) {
+                LookLeft();
+            } else if (side > 0) {
+                LookRight();
+            } else {
+                LookForward();
+            }
+        }
     }
     return pad.look_back;
 }
@@ -632,6 +651,7 @@ tRace_result MainGameLoop(void) {
     int i;
     int bonus;
     unsigned int pad_actions;
+    int stick_view = 0;
 
     StopRaceVibration();
     tried_to_allocate_AR = 0;
@@ -713,7 +733,7 @@ tRace_result MainGameLoop(void) {
         }
         gOur_pos = &gSelf->t.t.translate.t;
         PositionExternalCamera(&gProgram_state.current_car, camera_period);
-        int look_back = LookingBack();
+        int look_back = UpdateCameraInput(&stick_view);
         br_matrix34 rear_view;
         if (look_back) {
             PositionLookBackCamera(&gProgram_state.current_car, &rear_view);

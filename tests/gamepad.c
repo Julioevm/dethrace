@@ -17,6 +17,29 @@ static int read_input(tDriveInput input) {
     }
 }
 
+static void check_cockpit_look(void) {
+    tHarness_gamepad pad = { 0 };
+    pad.camera_x = -12000;
+    assert(GamepadCockpitLook(&pad, 0) == 0);
+    pad.camera_x = -32768;
+    assert(GamepadCockpitLook(&pad, 0) == -1);
+    pad.camera_x = -12000;
+    assert(GamepadCockpitLook(&pad, -1) == -1);
+    pad.camera_x = 20000;
+    assert(GamepadCockpitLook(&pad, -1) == 1);
+    pad.camera_x = 9000;
+    assert(GamepadCockpitLook(&pad, 1) == 1);
+    pad.camera_x = 5000;
+    assert(GamepadCockpitLook(&pad, 1) == 0);
+    pad.camera_x = 32767;
+    pad.look_back = 1;
+    assert(GamepadCockpitLook(&pad, 1) == 0);
+    pad.look_back = 0;
+    assert(GamepadCockpitLook(&pad, 0) == 1);
+    pad.camera_x = 0;
+    assert(GamepadCockpitLook(&pad, -1) == 0);
+}
+
 static void check_menu(void) {
     tGamepadMenu menu;
     GamepadMenuReset(&menu, kMenuConfirm);
@@ -63,6 +86,7 @@ int main(void) {
     GamepadDefaults(&bindings);
     GamepadPoll(&bindings, read_input, &state);
     assert(state.camera_x == -20000);
+    assert(GamepadCockpitLook(&state, 0) == -1);
     assert(bindings.inputs[kLookBack] == kRightStick && !state.look_back);
     assert(bindings.inputs[kRecovery] == kBack && !state.recovery && state.repair);
     GamepadBind(&bindings, "Recovery", "LeftTrigger");
@@ -86,6 +110,8 @@ int main(void) {
     GamepadBind(&bindings, "LookBack", "None");
     GamepadPoll(&bindings, read_input, &state);
     assert(!state.look_back);
+    assert(GamepadCockpitLook(&state, 0) == 0);
+    check_cockpit_look();
     check_menu();
     check_vibration();
     return 0;

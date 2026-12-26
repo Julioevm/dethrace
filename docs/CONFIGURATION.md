@@ -241,9 +241,10 @@ The default driving mapping is shown below. In `[Controller]`, use `LeftX` or `R
 | D-pad up | Toggle map |
 | D-pad down | Toggle rear-view mirror |
 | D-pad right | Toggle cockpit view |
+| Right stick left / right | In cockpit view, hold to look out either side window. Release to face forward. |
 | Right stick click (R3) | Hold to look back, release to return to the previous view |
 
-Look back works with all chase camera presets and in the cockpit, even with orbit disabled or the right stick assigned to steering. Change the binding in **Controller → Look back (hold)** or set `LookBack` in `[Controller]`.
+Cockpit side views work independently of chase orbit. Assigning the right stick to steering disables side views on that stick. Look back takes priority and works with all chase camera presets and in the cockpit, even with orbit disabled or the right stick assigned to steering. Change the binding in **Controller → Look back (hold)** or set `LookBack` in `[Controller]`.
 
 Steering ignores the first 12.5% of stick travel and the triggers ignore about 3% of travel. The remaining range scales linearly to full input.
 
