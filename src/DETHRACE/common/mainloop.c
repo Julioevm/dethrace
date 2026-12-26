@@ -612,6 +612,15 @@ static void UpdateRaceVibration(void) {
     gHarness_platform.UpdateGamepadRumble(impact, terrain, traction);
 }
 
+static int LookingBack(void) {
+    tHarness_gamepad pad = { 0 };
+    if (!gAction_replay_mode && !gCountdown && !gCamera_frozen && !gMap_mode && !gEntering_message
+        && gCar_to_view == &gProgram_state.current_car && gHarness_platform.GetGamepadState) {
+        gHarness_platform.GetGamepadState(&pad);
+    }
+    return pad.look_back;
+}
+
 // IDA: tRace_result __cdecl MainGameLoop()
 // FUNCTION: CARM95 0x0046fe77
 tRace_result MainGameLoop(void) {
@@ -704,7 +713,15 @@ tRace_result MainGameLoop(void) {
         }
         gOur_pos = &gSelf->t.t.translate.t;
         PositionExternalCamera(&gProgram_state.current_car, camera_period);
-        BrActorToActorMatrix34(&gCamera_to_world, gCamera, gUniverse_actor);
+        int look_back = LookingBack();
+        br_matrix34 rear_view;
+        if (look_back) {
+            PositionLookBackCamera(&gProgram_state.current_car, &rear_view);
+            BrActorToActorMatrix34(&gCamera_to_world, gCamera->parent, gUniverse_actor);
+            BrMatrix34Pre(&gCamera_to_world, &rear_view);
+        } else {
+            BrActorToActorMatrix34(&gCamera_to_world, gCamera, gUniverse_actor);
+        }
         BrActorToActorMatrix34(&gRearview_camera_to_world, gRearview_camera, gUniverse_actor);
         gCamera_to_horiz_angle = FastScalarArcTan2(gCamera_to_world.m[2][1], gCamera_to_world.m[1][1]);
         br_scalar yon = ((br_camera*)gCamera->type_data)->yon_z;
@@ -744,7 +761,14 @@ tRace_result MainGameLoop(void) {
                 EnsurePaletteUp();
             }
 #endif
+            br_matrix34 saved_camera = gCamera->t.t.mat;
+            if (look_back) {
+                gCamera->t.t.mat = rear_view;
+            }
             RenderAFrame(1);
+            if (look_back) {
+                gCamera->t.t.mat = saved_camera;
+            }
         }
         CheckReplayTurnOn();
         if (!gRecover_car

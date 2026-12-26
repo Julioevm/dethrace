@@ -30,6 +30,7 @@ ACTIONS = [
     ("Map", "Map", "Up"),
     ("Mirror", "Rear-view mirror", "Down"),
     ("Cockpit", "Cockpit view", "Right"),
+    ("LookBack", "Look back (hold)", "RightStick"),
 ]
 STICKS = {"LeftX": "Left stick", "RightX": "Right stick"}
 BUTTONS = {

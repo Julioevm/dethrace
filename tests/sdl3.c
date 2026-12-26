@@ -131,6 +131,13 @@ static void check_virtual_gamepad(tHarness_platform* platform, SDL_WindowID wind
     platform->GetGamepadState(&pad);
     assert(!pad.map && !pad.mirror && !pad.cockpit);
 
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_RIGHT_STICK, true);
+    platform->GetGamepadState(&pad);
+    assert(pad.look_back);
+    press_button(platform, joystick, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false);
+    platform->GetGamepadState(&pad);
+    assert(!pad.look_back);
+
     assert(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_LEFTY, -22000));
     SDL_UpdateJoysticks();
     platform->ProcessWindowMessages();

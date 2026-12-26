@@ -288,6 +288,7 @@ void SetPanningFieldOfView(void);
 void CheckDisablePlingMaterials(tCar_spec* pCar);
 
 void PositionExternalCamera(tCar_spec* c, tU32 pTime);
+void PositionLookBackCamera(tCar_spec* car, br_matrix34* view);
 
 void CameraBugFix(tCar_spec* c, tU32 pTime);
 

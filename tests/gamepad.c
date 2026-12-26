@@ -63,6 +63,7 @@ int main(void) {
     GamepadDefaults(&bindings);
     GamepadPoll(&bindings, read_input, &state);
     assert(state.camera_x == -20000);
+    assert(bindings.inputs[kLookBack] == kRightStick && !state.look_back);
     assert(bindings.inputs[kRecovery] == kBack && !state.recovery && state.repair);
     GamepadBind(&bindings, "Recovery", "LeftTrigger");
     GamepadBind(&bindings, "Repair", "None");
@@ -74,12 +75,17 @@ int main(void) {
     GamepadBind(&bindings, "Accelerate", "North");
     GamepadBind(&bindings, "Brake", "None");
     GamepadBind(&bindings, "Horn", "LeftTrigger");
+    GamepadBind(&bindings, "LookBack", "LeftTrigger");
     GamepadBind(&bindings, "Handbrake", "unknown");
     GamepadPoll(&bindings, read_input, &state);
     assert(state.camera_x == 0);
+    assert(state.look_back);
     assert(state.steering == -20000 && state.brake == 0 && state.throttle == 32767);
     assert(state.horn && !state.handbrake && !state.change_down);
     assert(bindings.inputs[kHandbrake] == kSouth);
+    GamepadBind(&bindings, "LookBack", "None");
+    GamepadPoll(&bindings, read_input, &state);
+    assert(!state.look_back);
     check_menu();
     check_vibration();
     return 0;

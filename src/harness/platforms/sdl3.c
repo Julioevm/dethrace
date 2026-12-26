@@ -436,6 +436,7 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
     }
 
     if ((harness_game_config.controller_navigation || harness_game_config.modern_handling
+            || harness_game_config.bindings.inputs[kLookBack] != kUnbound
             || harness_game_config.vibration.impact || harness_game_config.vibration.terrain || harness_game_config.vibration.traction
             || (harness_game_config.chase_preset != eChaseClassic && harness_game_config.chase_orbit))
         && SDL_InitSubSystem(SDL_INIT_GAMEPAD)) {

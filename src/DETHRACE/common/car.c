@@ -5040,7 +5040,7 @@ static void ApplyChaseCamera(tCar_spec* car, br_vector3* direction, tU32 elapsed
     if (manual) {
         chase_state.orbit = chase_state.hold = 0.f;
     }
-    yaw = chase_state.yaw + ChaseOrbit(&chase_state, manual ? 0 : pad.camera_x, seconds);
+    yaw = chase_state.yaw + ChaseOrbit(&chase_state, manual || pad.look_back ? 0 : pad.camera_x, seconds);
     direction->v[0] = sinf(yaw);
     direction->v[2] = cosf(yaw);
     if (harness_game_config.chase_fixed_fov) {
@@ -5051,6 +5051,32 @@ static void ApplyChaseCamera(tCar_spec* car, br_vector3* direction, tU32 elapsed
         chase_fov_offset = 0x78e3 - camera->field_of_view;
     }
     camera->field_of_view += chase_fov_offset;
+}
+
+// Position the temporary rear view independently of the follow spring and orbit.
+void PositionLookBackCamera(tCar_spec* car, br_matrix34* view) {
+    br_matrix34* body = &car->car_master_actor->t.t.mat;
+    br_vector3* position = (br_vector3*)view->m[3];
+    br_vector3 direction;
+    int collided = gCamera_has_collided;
+
+    if (gProgram_state.cockpit_on) {
+        // Use the mirror's position with a proper rotation instead of a reflection.
+        BrMatrix34RotateY(view, BR_ANGLE_DEG(180));
+        BrVector3Copy(position, &gRearview_camera->t.t.translate.t);
+        return;
+    }
+
+    // The car faces local -Z, so place the camera ahead of its nose.
+    BrVector3Set(&direction, body->m[2][0], 0.f, body->m[2][2]);
+    BrVector3Normalise(&direction, &direction);
+    BrVector3Scale(&direction, &direction, sqrtf(gCamera_zoom) + 4.f / WORLD_SCALE);
+    BrVector3Sub(position, &car->pos, &direction);
+    position->v[1] = gCamera_pos_before_collide.v[1];
+    CollideCameraWithOtherCars(&car->pos, position);
+    CollideCamera2(&car->pos, position, NULL, 1);
+    PointCameraAtCar(car, body, view);
+    gCamera_has_collided = collided;
 }
 
 // IDA: void __usercall PositionExternalCamera(tCar_spec *c@<EAX>, tU32 pTime@<EDX>)

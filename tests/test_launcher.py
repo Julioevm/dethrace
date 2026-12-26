@@ -218,6 +218,8 @@ class LauncherTest(unittest.TestCase):
         self.assertFalse(orbit.instate(["disabled"]))
         self.assertEqual(app.choices["Repair"][0].get(), "Y / Triangle")
         self.assertEqual(app.choices["Recovery"][0].get(), "Back / Select")
+        self.assertEqual(app.choices["LookBack"][0].get(), "Right stick click")
+        app.choices["LookBack"][0].set("Left stick click")
         app.choices["Horn"][0].set("D-pad left")
         app.fields["General", "SteeringSensitivity"].set("1.25")
         app.fields["Sound", "Enabled"].set("0")
@@ -247,6 +249,7 @@ class LauncherTest(unittest.TestCase):
             ("HUD", "Style"): "Modern", ("HUD", "Scale"): "125", ("HUD", "SafeArea"): "6",
             ("Camera", "LookAhead"): "High", ("Camera", "FixedFOV"): "1",
             ("Controller", "Horn"): "Left", ("Sound", "Enabled"): "0",
+            ("Controller", "LookBack"): "LeftStick",
             ("Controller", "MenuNavigation"): "0", ("Controller", "ImpactVibration"): "75",
             ("Controller", "TerrainVibration"): "30", ("Controller", "TractionVibration"): "45",
         })
